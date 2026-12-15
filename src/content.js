@@ -31,6 +31,7 @@
   let previewRafId = null;
   let drag = null;
   let sourceAspect = 16 / 9;
+  let pageStatus = { active: false, rawCameraActive: false };
 
   const effectiveFraming = () => resolveFraming(site, globalFraming);
   const postToPage = (message) => window.postMessage({ [TAG]: message }, '*');
@@ -39,11 +40,25 @@
       type: 'config',
       config: { enabled: site.enabled, ...effectiveFraming() },
     });
+  const requestStatus = () => postToPage({ type: 'status-request' });
 
   window.addEventListener('message', (event) => {
     const message = event.data && event.data[TAG];
     if (!message || typeof message !== 'object') return;
-    if (message.type === 'need-config' && settingsLoaded) sendConfig();
+    if (message.type === 'need-config' && settingsLoaded) {
+      sendConfig();
+    } else if (message.type === 'status') {
+      if (typeof message.active !== 'boolean' || typeof message.rawCameraActive !== 'boolean') {
+        return;
+      }
+      pageStatus = { active: message.active, rawCameraActive: message.rawCameraActive };
+      updateWaitingStatus();
+    }
+  });
+
+  browser.runtime.onMessage.addListener((message) => {
+    if (!message || message.type !== 'get-status') return undefined;
+    return Promise.resolve({ active: pageStatus.active, rawCameraActive: pageStatus.rawCameraActive });
   });
 
   async function loadSettings() {
@@ -56,6 +71,7 @@
     }
     settingsLoaded = true;
     afterSettingsChange();
+    if (!ui) requestStatus();
   }
 
   browser.storage.onChanged.addListener((changes, area) => {
@@ -162,6 +178,7 @@
         --control-hover: rgba(255, 255, 255, 0.12);
         --icon-hover: rgba(255, 255, 255, 0.1);
         --accent: #38bdf8;
+        --warning: #fbbf24;
         --shadow: 0 8px 28px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08);
         width: 312px;
         padding: 10px 12px 12px;
@@ -185,6 +202,7 @@
           --control-hover: rgba(0, 0, 0, 0.08);
           --icon-hover: rgba(0, 0, 0, 0.07);
           --accent: #0284c7;
+          --warning: #b45309;
           --shadow: 0 8px 28px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.08);
         }
       }
@@ -229,14 +247,20 @@
         position: absolute;
         inset: 0;
         display: flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
+        gap: 4px;
         padding: 0 16px;
         color: var(--muted);
         font-size: 12px;
         text-align: center;
       }
       .waiting[hidden] { display: none; }
+      .waiting-title { font-weight: 600; color: var(--muted); }
+      .waiting-detail { font-size: 11px; line-height: 1.4; color: var(--faint); text-align: center; }
+      .waiting.warning .waiting-title { color: var(--warning); }
+      .waiting.warning .waiting-detail { color: var(--muted); }
       .row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
       .scope-row { margin-top: 0; margin-bottom: 10px; }
       .scope-switch {
@@ -348,7 +372,7 @@
             <span class="handle" data-handle="sw"></span>
             <span class="handle" data-handle="se"></span>
           </div>
-          <div class="waiting">カメラの映像を待っています…</div>
+          <div class="waiting"><strong class="waiting-title">カメラの映像を待っています…</strong><span class="waiting-detail">通話でカメラをオンにすると反映されます</span></div>
         </div>
         <div class="row">
           <span class="label">比率</span>
@@ -414,6 +438,19 @@
     ui.mirrorBtn.classList.toggle('on', framing.mirror);
     ui.mirrorBtn.setAttribute('aria-pressed', String(framing.mirror));
     positionCrop();
+    updateWaitingStatus();
+  }
+
+  function updateWaitingStatus() {
+    if (!ui) return;
+    const warning = pageStatus.rawCameraActive && !pageStatus.active;
+    ui.waiting.classList.toggle('warning', warning);
+    ui.waitingTitle.textContent = warning
+      ? 'カメラはすでに動作中です'
+      : 'カメラの映像を待っています…';
+    ui.waitingDetail.textContent = warning
+      ? '通話でカメラをOFF→ONすると反映されます'
+      : '通話でカメラをオンにすると反映されます';
   }
 
   function getSource() {
@@ -431,6 +468,7 @@
       sourceAspect = 16 / 9;
       ui.crop.hidden = true;
       ui.waiting.hidden = false;
+      updateWaitingStatus();
       return;
     }
     ui.waiting.hidden = true;
@@ -618,6 +656,8 @@
       preview: $('.preview'),
       crop: $('.crop'),
       waiting: $('.waiting'),
+      waitingTitle: $('.waiting-title'),
+      waitingDetail: $('.waiting-detail'),
       range: $('.range'),
       zoomValue: $('.value'),
       mirrorBtn: $('[data-act="mirror"]'),
@@ -633,6 +673,8 @@
     root.appendChild(host);
     document.addEventListener('fullscreenchange', onFullscreenChange);
     bindEvents(shadow);
+    updateWaitingStatus();
+    requestStatus();
     return true;
   }
 

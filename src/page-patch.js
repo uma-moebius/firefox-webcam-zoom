@@ -11,6 +11,7 @@
   const VIDEO_READY_TIMEOUT_MS = 4000;
   const WATCHDOG_INTERVAL_MS = 200;
   const REDRAW_THRESHOLD_MS = 150;
+  const UNMANAGED_POLL_MS = 500;
   const TICKER_SOURCE = 'setInterval(() => postMessage(0), 30);';
   const TICKER_VISIBLE_GAP_MS = 100;
   const OFFSCREEN_STYLE =
@@ -81,11 +82,15 @@
 
   window.addEventListener('message', (event) => {
     const message = event.data && event.data[TAG];
-    if (!message || typeof message !== 'object' || message.type !== 'config') return;
-    config = normalizeConfig(message.config);
-    const waiters = configWaiters;
-    configWaiters = [];
-    for (const resolve of waiters) resolve();
+    if (!message || typeof message !== 'object') return;
+    if (message.type === 'config') {
+      config = normalizeConfig(message.config);
+      const waiters = configWaiters;
+      configWaiters = [];
+      for (const resolve of waiters) resolve();
+    } else if (message.type === 'status-request') {
+      publishStatus(true);
+    }
   });
 
   async function waitForConfig() {
@@ -151,6 +156,64 @@
   let activeProcessor = null;
   let tickerWorker = null;
   let tickerFailed = false;
+
+  const unmanagedTracks = new Set();
+  let unmanagedPollId = null;
+  let publishedStatus = null;
+
+  function pruneUnmanagedTracks() {
+    for (const track of unmanagedTracks) {
+      if (track.readyState !== 'live') unmanagedTracks.delete(track);
+    }
+  }
+
+  function publishStatus(force = false) {
+    pruneUnmanagedTracks();
+    const status = {
+      active: processors.size > 0,
+      rawCameraActive: unmanagedTracks.size > 0,
+    };
+    if (
+      !force &&
+      publishedStatus &&
+      status.active === publishedStatus.active &&
+      status.rawCameraActive === publishedStatus.rawCameraActive
+    ) {
+      return;
+    }
+    publishedStatus = status;
+    post({ type: 'status', active: status.active, rawCameraActive: status.rawCameraActive });
+  }
+
+  function stopUnmanagedPoll() {
+    if (unmanagedPollId === null) return;
+    clearInterval(unmanagedPollId);
+    unmanagedPollId = null;
+  }
+
+  function pollUnmanagedTracks() {
+    publishStatus();
+    if (!unmanagedTracks.size) stopUnmanagedPoll();
+  }
+
+  function trackUnmanagedTrack(track) {
+    if (!track || unmanagedTracks.has(track)) return;
+    unmanagedTracks.add(track);
+    const onEnded = () => {
+      track.removeEventListener('ended', onEnded);
+      unmanagedTracks.delete(track);
+      publishStatus();
+      if (!unmanagedTracks.size) stopUnmanagedPoll();
+    };
+    track.addEventListener('ended', onEnded);
+    if (unmanagedPollId === null) unmanagedPollId = setInterval(pollUnmanagedTracks, UNMANAGED_POLL_MS);
+    publishStatus();
+  }
+
+  function trackRawStream(stream) {
+    for (const track of stream.getVideoTracks()) trackUnmanagedTrack(track);
+    return stream;
+  }
 
   function onTickerTick() {
     const now = performance.now();
@@ -220,6 +283,7 @@
   function unregisterProcessor(processor) {
     processors.delete(processor);
     if (!processors.size) stopTicker();
+    publishStatus();
     if (activeProcessor !== processor) return;
     activate(null);
     const remaining = Array.from(processors);
@@ -307,6 +371,7 @@
       processors.add(this);
       startTicker();
       activate(this);
+      publishStatus();
       this.draw();
       this.startDrawLoop();
     }
@@ -415,7 +480,7 @@
     if (!requestsVideo(constraints)) return nativeGetUserMedia(constraints);
 
     const cfg = await waitForConfig();
-    if (!cfg || !cfg.enabled) return nativeGetUserMedia(constraints);
+    if (!cfg || !cfg.enabled) return trackRawStream(await nativeGetUserMedia(constraints));
 
     const cameraStream = await nativeGetUserMedia(constraints);
     let processor;
@@ -423,9 +488,9 @@
       processor = await CameraProcessor.create(cameraStream);
     } catch (error) {
       console.warn(`${LOG_PREFIX} processing failed; using the camera directly.`, error);
-      return cameraStream;
+      return trackRawStream(cameraStream);
     }
-    if (!processor) return cameraStream;
+    if (!processor) return trackRawStream(cameraStream);
 
     processor.start();
     const output = new MediaStream();

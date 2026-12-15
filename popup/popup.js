@@ -9,7 +9,11 @@
   const scopeBtns = Array.from(document.querySelectorAll('.scope-btn'));
   const panelBtn = document.getElementById('panel-btn');
   const siteEl = document.getElementById('site');
+  const statusEl = document.getElementById('status');
   const noteEl = document.getElementById('note');
+
+  let pageStatus = null;
+  let statusError = false;
 
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   let origin = null;
@@ -52,6 +56,24 @@
       button.classList.toggle('on', active);
       button.setAttribute('aria-pressed', String(active));
     });
+    const active = on && !!pageStatus && pageStatus.active;
+    const warning = on && !!pageStatus && !pageStatus.active && pageStatus.rawCameraActive;
+    statusEl.hidden = !on;
+    statusEl.classList.toggle('active', active);
+    statusEl.classList.toggle('warning', warning);
+    if (!on) {
+      statusEl.textContent = '';
+    } else if (active) {
+      statusEl.textContent = 'カメラに適用中です。';
+    } else if (warning) {
+      statusEl.textContent =
+        'カメラが動作中のため、まだ反映されていません。通話でカメラをOFF→ONしてください。';
+    } else if (pageStatus) {
+      statusEl.textContent = '通話でカメラをオンにすると適用されます。';
+    } else {
+      // null result or failed query (e.g. stale tab before extension reload)
+      statusEl.textContent = 'ページを再読み込みすると状態を確認できます。';
+    }
     if (!on) {
       noteEl.textContent = '有効にすると操作パネルが表示されます。';
     } else if (state.site.panelOpen === false) {
@@ -60,7 +82,32 @@
       noteEl.textContent = 'ページ右上のパネルでズームと切り抜きを調整できます。';
     }
   };
+
+  async function refreshStatus() {
+    if (!enabledBox.checked) {
+      pageStatus = null;
+      statusError = false;
+      render();
+      return;
+    }
+    try {
+      const result = await browser.tabs.sendMessage(tab.id, { type: 'get-status' });
+      pageStatus =
+        result && typeof result === 'object'
+          ? {
+              active: result.active === true,
+              rawCameraActive: result.rawCameraActive === true,
+            }
+          : null;
+      statusError = false;
+    } catch (error) {
+      pageStatus = null;
+      statusError = true;
+    }
+    render();
+  }
   render();
+  refreshStatus();
 
   enabledBox.addEventListener('change', async () => {
     let next = { ...state.site, enabled: enabledBox.checked };
@@ -69,6 +116,7 @@
     state.site = next;
     await browser.storage.local.set({ [key]: next });
     render();
+    refreshStatus();
   });
 
   scopeBtns.forEach((button) => {
@@ -96,15 +144,21 @@
   browser.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
     let changed = false;
+    let enabledChanged = false;
     if (changes[GLOBAL_FRAMING_KEY]) {
       state.globalFraming = normalizeFraming(changes[GLOBAL_FRAMING_KEY].newValue);
       changed = true;
     }
     if (changes[key]) {
+      const wasEnabled = state.site.enabled;
       state.site = normalizeSite(changes[key].newValue);
       enabledBox.checked = state.site.enabled;
+      if (state.site.enabled !== wasEnabled) enabledChanged = true;
       changed = true;
     }
-    if (changed) render();
+    if (changed) {
+      render();
+      if (enabledChanged && enabledBox.checked) refreshStatus();
+    }
   });
 })();
