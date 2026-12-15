@@ -11,6 +11,8 @@
   const VIDEO_READY_TIMEOUT_MS = 4000;
   const WATCHDOG_INTERVAL_MS = 200;
   const REDRAW_THRESHOLD_MS = 150;
+  const TICKER_SOURCE = 'setInterval(() => postMessage(0), 30);';
+  const TICKER_VISIBLE_GAP_MS = 100;
   const OFFSCREEN_STYLE =
     'position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
   const SOURCE_ATTR = 'data-webcam-zoom-source';
@@ -147,6 +149,60 @@
 
   const processors = new Set();
   let activeProcessor = null;
+  let tickerWorker = null;
+  let tickerFailed = false;
+
+  function onTickerTick() {
+    const now = performance.now();
+    const hidden = document.hidden;
+    for (const processor of processors) {
+      if (processor.stopped) continue;
+      if (hidden || now - processor.lastDraw > TICKER_VISIBLE_GAP_MS) processor.draw();
+    }
+  }
+
+  function failTicker(worker) {
+    if (worker) {
+      worker.onmessage = null;
+      worker.onerror = null;
+      try {
+        worker.terminate();
+      } catch (error) {
+        // ignore
+      }
+    }
+    if (tickerWorker === worker) tickerWorker = null;
+    if (tickerFailed) return;
+    tickerFailed = true;
+    console.warn(`${LOG_PREFIX} background ticker unavailable; using the timer fallback.`);
+  }
+
+  function startTicker() {
+    if (tickerWorker || tickerFailed) return;
+    let url = null;
+    let worker = null;
+    try {
+      url = URL.createObjectURL(new Blob([TICKER_SOURCE], { type: 'text/javascript' }));
+      worker = new Worker(url);
+    } catch (error) {
+      failTicker(null);
+      return;
+    } finally {
+      if (url) URL.revokeObjectURL(url);
+    }
+    tickerWorker = worker;
+    worker.onmessage = onTickerTick;
+    worker.onerror = () => failTicker(worker);
+  }
+
+  function stopTicker() {
+    const worker = tickerWorker;
+    if (!worker) return;
+    tickerWorker = null;
+    worker.onmessage = null;
+    worker.onerror = null;
+    worker.terminate();
+  }
 
   function activate(processor) {
     if (activeProcessor === processor) return;
@@ -163,6 +219,7 @@
 
   function unregisterProcessor(processor) {
     processors.delete(processor);
+    if (!processors.size) stopTicker();
     if (activeProcessor !== processor) return;
     activate(null);
     const remaining = Array.from(processors);
@@ -248,6 +305,7 @@
       this.outTrack.addEventListener('ended', this.onOutTrackEnded);
       this.cameraVideoTrack.addEventListener('ended', this.onCameraEnded);
       processors.add(this);
+      startTicker();
       activate(this);
       this.draw();
       this.startDrawLoop();
