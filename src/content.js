@@ -5,9 +5,11 @@
     MIN_ZOOM,
     MAX_ZOOM,
     GLOBAL_FRAMING_KEY,
+    ASPECT_OPTIONS,
     DEFAULT_FRAMING,
     DEFAULT_SITE,
     clamp,
+    cropGeometry,
     normalizeFraming,
     normalizeSite,
     resolveFraming,
@@ -28,6 +30,7 @@
   const pendingSaves = new Set();
   let previewRafId = null;
   let drag = null;
+  let sourceAspect = 16 / 9;
 
   const effectiveFraming = () => resolveFraming(site, globalFraming);
   const postToPage = (message) => window.postMessage({ [TAG]: message }, '*');
@@ -108,7 +111,9 @@
   }
 
   function updateFraming(patch) {
-    const next = normalizeFraming({ ...effectiveFraming(), ...patch });
+    let next = normalizeFraming({ ...effectiveFraming(), ...patch });
+    const geometry = cropGeometry(next, sourceAspect);
+    next = { ...next, cx: geometry.cx, cy: geometry.cy };
     if (site.framingMode === 'site') {
       site = { ...site, framing: next };
       scheduleSave(STORAGE_KEY);
@@ -257,6 +262,31 @@
       }
       .scope-btn:hover { color: var(--text); }
       .scope-btn.on { background: #0284c7; color: #fff; }
+      .aspect-switch {
+        display: flex;
+        flex: 1;
+        gap: 2px;
+        padding: 2px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--control);
+      }
+      .aspect-btn {
+        flex: 1;
+        min-width: 0;
+        appearance: none;
+        border: 0;
+        border-radius: 6px;
+        padding: 4px 2px;
+        background: transparent;
+        color: var(--muted);
+        font: inherit;
+        font-size: 11px;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .aspect-btn:hover { color: var(--text); }
+      .aspect-btn.on { background: #0284c7; color: #fff; }
       .label { font-size: 12px; color: var(--muted); }
       .range { flex: 1; min-width: 0; accent-color: var(--accent); }
       .value {
@@ -321,6 +351,15 @@
           <div class="waiting">カメラの映像を待っています…</div>
         </div>
         <div class="row">
+          <span class="label">比率</span>
+          <div class="aspect-switch" role="group" aria-label="出力比率">
+            ${ASPECT_OPTIONS.map(
+              (option) =>
+                `<button type="button" class="aspect-btn" data-aspect="${option.value}" aria-pressed="false" title="出力比率: ${option.label}">${option.label}</button>`,
+            ).join('')}
+          </div>
+        </div>
+        <div class="row">
           <span class="label">ズーム</span>
           <input class="range" type="range" min="${MIN_ZOOM}" max="${MAX_ZOOM}" step="0.01" value="1" aria-label="ズーム">
           <span class="value">1.0×</span>
@@ -335,13 +374,7 @@
   `;
 
   function cropBox() {
-    const framing = effectiveFraming();
-    const size = 1 / framing.zoom;
-    return {
-      size,
-      left: clamp(framing.cx - size / 2, 0, 1 - size),
-      top: clamp(framing.cy - size / 2, 0, 1 - size),
-    };
+    return cropGeometry(effectiveFraming(), sourceAspect);
   }
 
   function positionCrop() {
@@ -349,8 +382,8 @@
     const box = cropBox();
     ui.crop.style.left = box.left * 100 + '%';
     ui.crop.style.top = box.top * 100 + '%';
-    ui.crop.style.width = box.size * 100 + '%';
-    ui.crop.style.height = box.size * 100 + '%';
+    ui.crop.style.width = box.width * 100 + '%';
+    ui.crop.style.height = box.height * 100 + '%';
   }
 
   function sync() {
@@ -368,6 +401,11 @@
     const framing = effectiveFraming();
     ui.scopeBtns.forEach((button) => {
       const active = button.dataset.scope === site.framingMode;
+      button.classList.toggle('on', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+    ui.aspectBtns.forEach((button) => {
+      const active = button.dataset.aspect === framing.aspect;
       button.classList.toggle('on', active);
       button.setAttribute('aria-pressed', String(active));
     });
@@ -390,11 +428,13 @@
     if (!ui || !ui.ctx) return;
     const source = getSource();
     if (!source || source.readyState < 2 || !source.videoWidth || !source.videoHeight) {
+      sourceAspect = 16 / 9;
       ui.crop.hidden = true;
       ui.waiting.hidden = false;
       return;
     }
     ui.waiting.hidden = true;
+    sourceAspect = source.videoWidth / source.videoHeight;
 
     const width = PREVIEW_WIDTH;
     const height = Math.max(2, Math.round((width * source.videoHeight) / source.videoWidth));
@@ -436,6 +476,12 @@
       });
     });
 
+    ui.aspectBtns.forEach((button) => {
+      button.addEventListener('click', () => {
+        commitFraming({ aspect: button.dataset.aspect });
+      });
+    });
+
     ui.mirrorBtn.addEventListener('click', () => {
       commitFraming({ mirror: !effectiveFraming().mirror });
     });
@@ -464,14 +510,14 @@
       if (event.target.closest('.handle')) return;
       event.preventDefault();
       event.stopPropagation();
-      const framing = effectiveFraming();
+      const box = cropBox();
       drag = {
         mode: 'move',
         pointerId: event.pointerId,
         startX: event.clientX,
         startY: event.clientY,
-        cx: framing.cx,
-        cy: framing.cy,
+        cx: box.cx,
+        cy: box.cy,
         stageRect: ui.stage.getBoundingClientRect(),
       };
       ui.crop.setPointerCapture(event.pointerId);
@@ -489,8 +535,9 @@
         drag = {
           mode: 'resize',
           pointerId: event.pointerId,
-          anchorX: signX > 0 ? box.left : box.left + box.size,
-          anchorY: signY > 0 ? box.top : box.top + box.size,
+          anchorX: signX > 0 ? box.left : box.left + box.width,
+          anchorY: signY > 0 ? box.top : box.top + box.height,
+          k: box.sourceAspect / box.ratio,
           signX,
           signY,
           stageRect: ui.stage.getBoundingClientRect(),
@@ -505,10 +552,13 @@
       if (!rect.width || !rect.height) return;
 
       if (drag.mode === 'move') {
-        const half = 0.5 / effectiveFraming().zoom;
+        const box = cropBox();
         const cx = drag.cx + (event.clientX - drag.startX) / rect.width;
         const cy = drag.cy + (event.clientY - drag.startY) / rect.height;
-        updateFraming({ cx: clamp(cx, half, 1 - half), cy: clamp(cy, half, 1 - half) });
+        updateFraming({
+          cx: clamp(cx, box.width / 2, 1 - box.width / 2),
+          cy: clamp(cy, box.height / 2, 1 - box.height / 2),
+        });
         return;
       }
 
@@ -516,15 +566,17 @@
       const ny = (event.clientY - rect.top) / rect.height;
       const dx = Math.max(0, (nx - drag.anchorX) * drag.signX);
       const dy = Math.max(0, (ny - drag.anchorY) * drag.signY);
+      const k = drag.k;
+      const baseWidth = Math.min(1, 1 / k);
       const maxX = drag.signX > 0 ? 1 - drag.anchorX : drag.anchorX;
       const maxY = drag.signY > 0 ? 1 - drag.anchorY : drag.anchorY;
-      const minSize = 1 / MAX_ZOOM;
-      const maxSize = Math.max(minSize, Math.min(1, maxX, maxY));
-      const size = clamp(Math.max(dx, dy), minSize, maxSize);
+      const minWidth = baseWidth / MAX_ZOOM;
+      const maxWidth = Math.max(minWidth, Math.min(baseWidth, maxX, maxY / k));
+      const width = clamp(Math.max(dx, dy / k), minWidth, maxWidth);
       updateFraming({
-        zoom: 1 / size,
-        cx: drag.anchorX + (drag.signX * size) / 2,
-        cy: drag.anchorY + (drag.signY * size) / 2,
+        zoom: baseWidth / width,
+        cx: drag.anchorX + (drag.signX * width) / 2,
+        cy: drag.anchorY + (drag.signY * width * k) / 2,
       });
     });
 
@@ -561,6 +613,7 @@
       panel: $('.panel'),
       closeBtn: $('[data-act="close"]'),
       scopeBtns: Array.from(shadow.querySelectorAll('.scope-btn')),
+      aspectBtns: Array.from(shadow.querySelectorAll('.aspect-btn')),
       stage: $('.stage'),
       preview: $('.preview'),
       crop: $('.crop'),

@@ -15,7 +15,14 @@
     'position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
   const SOURCE_ATTR = 'data-webcam-zoom-source';
   const OUTPUT_ATTR = 'data-webcam-zoom-output';
-  const FALLBACK_CONFIG = Object.freeze({ zoom: 1, cx: 0.5, cy: 0.5, mirror: false });
+  const ASPECT_VALUES = ['source', '16:9', '4:3', '1:1', '9:16'];
+  const FALLBACK_CONFIG = Object.freeze({
+    zoom: 1,
+    cx: 0.5,
+    cy: 0.5,
+    mirror: false,
+    aspect: 'source',
+  });
 
   const mediaDevices = navigator.mediaDevices;
   if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') return;
@@ -38,16 +45,32 @@
     return !!constraints && constraints.video !== undefined && constraints.video !== false;
   }
 
+  function aspectRatioValue(aspect, sourceAspect) {
+    switch (aspect) {
+      case '16:9':
+        return 16 / 9;
+      case '4:3':
+        return 4 / 3;
+      case '1:1':
+        return 1;
+      case '9:16':
+        return 9 / 16;
+      default:
+        return sourceAspect;
+    }
+  }
+
   function normalizeConfig(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
     const zoom = clamp(num(src.zoom, 1), MIN_ZOOM, MAX_ZOOM);
-    const half = 0.5 / zoom;
+    const aspect = ASPECT_VALUES.includes(src.aspect) ? src.aspect : 'source';
     return {
       enabled: !!src.enabled,
       zoom,
-      cx: clamp(num(src.cx, 0.5), half, 1 - half),
-      cy: clamp(num(src.cy, 0.5), half, 1 - half),
+      cx: clamp(num(src.cx, 0.5), 0, 1),
+      cy: clamp(num(src.cy, 0.5), 0, 1),
       mirror: !!src.mirror,
+      aspect,
     };
   }
 
@@ -76,11 +99,25 @@
     return config;
   }
 
-  function fitOutputSize(sourceWidth, sourceHeight) {
-    const scale = Math.min(1, MAX_OUTPUT_SIDE / Math.max(sourceWidth, sourceHeight));
+  function outputSize(sourceWidth, sourceHeight, aspect) {
+    const sourceAspect = sourceWidth / sourceHeight;
+    const ratio = aspectRatioValue(aspect, sourceAspect);
+    let cropWidth;
+    let cropHeight;
+    if (ratio === sourceAspect) {
+      cropWidth = sourceWidth;
+      cropHeight = sourceHeight;
+    } else if (ratio > sourceAspect) {
+      cropWidth = sourceWidth;
+      cropHeight = sourceWidth / ratio;
+    } else {
+      cropWidth = sourceHeight * ratio;
+      cropHeight = sourceHeight;
+    }
+    const scale = Math.min(1, MAX_OUTPUT_SIDE / Math.max(cropWidth, cropHeight));
     return {
-      width: Math.max(2, Math.round((sourceWidth * scale) / 2) * 2),
-      height: Math.max(2, Math.round((sourceHeight * scale) / 2) * 2),
+      width: Math.max(2, Math.round((cropWidth * scale) / 2) * 2),
+      height: Math.max(2, Math.round((cropHeight * scale) / 2) * 2),
     };
   }
 
@@ -153,7 +190,11 @@
         if (!(await waitForVideoSize(video, VIDEO_READY_TIMEOUT_MS))) {
           throw new Error('camera did not produce frames');
         }
-        const size = fitOutputSize(video.videoWidth, video.videoHeight);
+        const size = outputSize(
+          video.videoWidth,
+          video.videoHeight,
+          (config || FALLBACK_CONFIG).aspect,
+        );
 
         canvas = document.createElement('canvas');
         canvas.width = size.width;
@@ -214,24 +255,44 @@
 
     draw() {
       if (this.stopped) return;
-      const { video, ctx, outWidth, outHeight } = this;
+      const { video, ctx } = this;
       if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
 
       const cfg = config || FALLBACK_CONFIG;
-      const half = 0.5 / cfg.zoom;
-      const cx = clamp(cfg.cx, half, 1 - half);
-      const cy = clamp(cfg.cy, half, 1 - half);
-      const sourceWidth = video.videoWidth / cfg.zoom;
-      const sourceHeight = video.videoHeight / cfg.zoom;
-      const sx = cx * video.videoWidth - sourceWidth / 2;
-      const sy = cy * video.videoHeight - sourceHeight / 2;
+      const sourceWidth = video.videoWidth;
+      const sourceHeight = video.videoHeight;
+      const size = outputSize(sourceWidth, sourceHeight, cfg.aspect);
+      if (size.width !== this.outWidth || size.height !== this.outHeight) {
+        this.canvas.width = size.width;
+        this.canvas.height = size.height;
+        this.outWidth = size.width;
+        this.outHeight = size.height;
+      }
+
+      const sourceAspect = sourceWidth / sourceHeight;
+      const ratio = aspectRatioValue(cfg.aspect, sourceAspect);
+      let width;
+      let height;
+      if (ratio >= sourceAspect) {
+        width = 1 / cfg.zoom;
+        height = sourceAspect / (ratio * cfg.zoom);
+      } else {
+        height = 1 / cfg.zoom;
+        width = ratio / (sourceAspect * cfg.zoom);
+      }
+      const cx = clamp(cfg.cx, width / 2, 1 - width / 2);
+      const cy = clamp(cfg.cy, height / 2, 1 - height / 2);
+      const sx = (cx - width / 2) * sourceWidth;
+      const sy = (cy - height / 2) * sourceHeight;
+      const cropWidth = width * sourceWidth;
+      const cropHeight = height * sourceHeight;
 
       ctx.save();
       if (cfg.mirror) {
-        ctx.translate(outWidth, 0);
+        ctx.translate(this.outWidth, 0);
         ctx.scale(-1, 1);
       }
-      ctx.drawImage(video, sx, sy, sourceWidth, sourceHeight, 0, 0, outWidth, outHeight);
+      ctx.drawImage(video, sx, sy, cropWidth, cropHeight, 0, 0, this.outWidth, this.outHeight);
       ctx.restore();
       this.lastDraw = performance.now();
     }
