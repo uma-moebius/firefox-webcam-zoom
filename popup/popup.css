@@ -1,0 +1,148 @@
+:root {
+  color-scheme: light dark;
+  --bg: #18181b;
+  --text: #f4f4f5;
+  --muted: #a1a1aa;
+  --border: rgba(255, 255, 255, 0.14);
+  --control: rgba(255, 255, 255, 0.04);
+  --control-hover: rgba(255, 255, 255, 0.1);
+  --accent: #0ea5e9;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #ffffff;
+    --text: #18181b;
+    --muted: #52525b;
+    --border: rgba(0, 0, 0, 0.14);
+    --control: rgba(0, 0, 0, 0.03);
+    --control-hover: rgba(0, 0, 0, 0.07);
+    --accent: #0284c7;
+  }
+}
+
+body {
+  width: 280px;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+main {
+  padding: 14px;
+}
+
+h1 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.site {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--control);
+  cursor: pointer;
+}
+
+.toggle:hover {
+  background: var(--control-hover);
+}
+
+.toggle[hidden] {
+  display: none;
+}
+
+.toggle input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.scope-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.scope-row[hidden] {
+  display: none;
+}
+
+.scope-label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.scope-switch {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--control);
+}
+
+.scope-btn {
+  flex: 1;
+  appearance: none;
+  border: 0;
+  border-radius: 6px;
+  padding: 5px 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.scope-btn:hover {
+  color: var(--text);
+}
+
+.scope-btn.on {
+  background: #0284c7;
+  color: #fff;
+}
+
+.panel-btn {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: #0284c7;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.panel-btn:hover {
+  background: #0369a1;
+}
+
+.panel-btn[hidden] {
+  display: none;
+}
+
+.note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}

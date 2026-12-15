@@ -1,0 +1,317 @@
+(() => {
+  'use strict';
+
+  const TAG = 'webcam-zoom';
+  const LOG_PREFIX = '[Webcam Zoom]';
+  const MIN_ZOOM = 1;
+  const MAX_ZOOM = 5;
+  const OUTPUT_FPS = 30;
+  const MAX_OUTPUT_SIDE = 1920;
+  const CONFIG_TIMEOUT_MS = 1000;
+  const VIDEO_READY_TIMEOUT_MS = 4000;
+  const WATCHDOG_INTERVAL_MS = 200;
+  const REDRAW_THRESHOLD_MS = 150;
+  const OFFSCREEN_STYLE =
+    'position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+  const SOURCE_ATTR = 'data-webcam-zoom-source';
+  const OUTPUT_ATTR = 'data-webcam-zoom-output';
+  const FALLBACK_CONFIG = Object.freeze({ zoom: 1, cx: 0.5, cy: 0.5, mirror: false });
+
+  const mediaDevices = navigator.mediaDevices;
+  if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') return;
+
+  const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
+  const num = (value, fallback) =>
+    typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  const post = (message) => window.postMessage({ [TAG]: message }, '*');
+
+  function safeStop(track) {
+    if (!track) return;
+    try {
+      track.stop();
+    } catch (error) {
+      // already stopped
+    }
+  }
+
+  function requestsVideo(constraints) {
+    return !!constraints && constraints.video !== undefined && constraints.video !== false;
+  }
+
+  function normalizeConfig(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const zoom = clamp(num(src.zoom, 1), MIN_ZOOM, MAX_ZOOM);
+    const half = 0.5 / zoom;
+    return {
+      enabled: !!src.enabled,
+      zoom,
+      cx: clamp(num(src.cx, 0.5), half, 1 - half),
+      cy: clamp(num(src.cy, 0.5), half, 1 - half),
+      mirror: !!src.mirror,
+    };
+  }
+
+  let config = null;
+  let configWaiters = [];
+
+  window.addEventListener('message', (event) => {
+    const message = event.data && event.data[TAG];
+    if (!message || typeof message !== 'object' || message.type !== 'config') return;
+    config = normalizeConfig(message.config);
+    const waiters = configWaiters;
+    configWaiters = [];
+    for (const resolve of waiters) resolve();
+  });
+
+  async function waitForConfig() {
+    if (config) return config;
+    post({ type: 'need-config' });
+    await new Promise((resolve) => {
+      const timer = setTimeout(resolve, CONFIG_TIMEOUT_MS);
+      configWaiters.push(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+    return config;
+  }
+
+  function fitOutputSize(sourceWidth, sourceHeight) {
+    const scale = Math.min(1, MAX_OUTPUT_SIDE / Math.max(sourceWidth, sourceHeight));
+    return {
+      width: Math.max(2, Math.round((sourceWidth * scale) / 2) * 2),
+      height: Math.max(2, Math.round((sourceHeight * scale) / 2) * 2),
+    };
+  }
+
+  function waitForVideoSize(video, timeoutMs) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (ok) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        clearInterval(poll);
+        video.removeEventListener('loadedmetadata', check);
+        video.removeEventListener('error', onError);
+        resolve(ok);
+      };
+      const check = () => {
+        if (video.videoWidth > 0 && video.videoHeight > 0) finish(true);
+      };
+      const onError = () => finish(false);
+      const timer = setTimeout(() => finish(false), timeoutMs);
+      const poll = setInterval(check, 50);
+      video.addEventListener('loadedmetadata', check);
+      video.addEventListener('error', onError);
+      check();
+    });
+  }
+
+  const processors = new Set();
+  let activeProcessor = null;
+
+  function activate(processor) {
+    if (activeProcessor === processor) return;
+    if (activeProcessor) {
+      activeProcessor.video.removeAttribute(SOURCE_ATTR);
+      activeProcessor.canvas.removeAttribute(OUTPUT_ATTR);
+    }
+    activeProcessor = processor;
+    if (processor) {
+      processor.video.setAttribute(SOURCE_ATTR, '');
+      processor.canvas.setAttribute(OUTPUT_ATTR, '');
+    }
+  }
+
+  function unregisterProcessor(processor) {
+    processors.delete(processor);
+    if (activeProcessor !== processor) return;
+    activate(null);
+    const remaining = Array.from(processors);
+    if (remaining.length) activate(remaining[remaining.length - 1]);
+  }
+
+  class CameraProcessor {
+    static async create(cameraStream) {
+      const cameraVideoTrack = cameraStream.getVideoTracks()[0];
+      if (!cameraVideoTrack) return null;
+
+      const video = document.createElement('video');
+      video.muted = true;
+      video.playsInline = true;
+      video.autoplay = true;
+      video.setAttribute('aria-hidden', 'true');
+      video.style.cssText = OFFSCREEN_STYLE;
+      video.srcObject = cameraStream;
+      document.documentElement.appendChild(video);
+      video.play().catch(() => {});
+
+      let canvas = null;
+      let outTrack = null;
+      try {
+        if (!(await waitForVideoSize(video, VIDEO_READY_TIMEOUT_MS))) {
+          throw new Error('camera did not produce frames');
+        }
+        const size = fitOutputSize(video.videoWidth, video.videoHeight);
+
+        canvas = document.createElement('canvas');
+        canvas.width = size.width;
+        canvas.height = size.height;
+        canvas.setAttribute('aria-hidden', 'true');
+        canvas.style.cssText = OFFSCREEN_STYLE;
+        document.documentElement.appendChild(canvas);
+
+        const ctx = canvas.getContext('2d', { alpha: false });
+        if (!ctx) throw new Error('2d canvas is unavailable');
+
+        outTrack = canvas.captureStream(OUTPUT_FPS).getVideoTracks()[0];
+        if (!outTrack) throw new Error('canvas capture produced no video track');
+
+        return new CameraProcessor({
+          cameraStream,
+          cameraVideoTrack,
+          video,
+          canvas,
+          ctx,
+          outTrack,
+          outWidth: size.width,
+          outHeight: size.height,
+        });
+      } catch (error) {
+        safeStop(outTrack);
+        try {
+          video.pause();
+        } catch (pauseError) {
+          // ignore
+        }
+        video.srcObject = null;
+        video.remove();
+        if (canvas) canvas.remove();
+        throw error;
+      }
+    }
+
+    constructor(options) {
+      Object.assign(this, options);
+      this.stopped = false;
+      this.lastDraw = 0;
+      this.rvfcId = null;
+      this.rafId = null;
+      this.watchdogId = null;
+      this.onOutTrackEnded = () => this.stop();
+      this.onCameraEnded = () => this.stop();
+    }
+
+    start() {
+      this.outTrack.addEventListener('ended', this.onOutTrackEnded);
+      this.cameraVideoTrack.addEventListener('ended', this.onCameraEnded);
+      processors.add(this);
+      activate(this);
+      this.draw();
+      this.startDrawLoop();
+    }
+
+    draw() {
+      if (this.stopped) return;
+      const { video, ctx, outWidth, outHeight } = this;
+      if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+
+      const cfg = config || FALLBACK_CONFIG;
+      const half = 0.5 / cfg.zoom;
+      const cx = clamp(cfg.cx, half, 1 - half);
+      const cy = clamp(cfg.cy, half, 1 - half);
+      const sourceWidth = video.videoWidth / cfg.zoom;
+      const sourceHeight = video.videoHeight / cfg.zoom;
+      const sx = cx * video.videoWidth - sourceWidth / 2;
+      const sy = cy * video.videoHeight - sourceHeight / 2;
+
+      ctx.save();
+      if (cfg.mirror) {
+        ctx.translate(outWidth, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(video, sx, sy, sourceWidth, sourceHeight, 0, 0, outWidth, outHeight);
+      ctx.restore();
+      this.lastDraw = performance.now();
+    }
+
+    startDrawLoop() {
+      const hasFrameCallback = typeof this.video.requestVideoFrameCallback === 'function';
+      const onFrame = () => {
+        if (this.stopped) return;
+        this.draw();
+        if (hasFrameCallback) {
+          this.rvfcId = this.video.requestVideoFrameCallback(onFrame);
+        } else {
+          this.rafId = requestAnimationFrame(onFrame);
+        }
+      };
+      if (hasFrameCallback) {
+        this.rvfcId = this.video.requestVideoFrameCallback(onFrame);
+      } else {
+        this.rafId = requestAnimationFrame(onFrame);
+      }
+
+      // requestVideoFrameCallback can stall in background tabs, and a track
+      // stopped by the page does not fire 'ended'. The timer covers both.
+      this.watchdogId = setInterval(() => {
+        if (this.stopped) return;
+        if (this.outTrack.readyState !== 'live') {
+          this.stop();
+          return;
+        }
+        if (performance.now() - this.lastDraw > REDRAW_THRESHOLD_MS) this.draw();
+      }, WATCHDOG_INTERVAL_MS);
+    }
+
+    stop() {
+      if (this.stopped) return;
+      this.stopped = true;
+      clearInterval(this.watchdogId);
+      if (this.rvfcId !== null && typeof this.video.cancelVideoFrameCallback === 'function') {
+        this.video.cancelVideoFrameCallback(this.rvfcId);
+      }
+      if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+
+      this.outTrack.removeEventListener('ended', this.onOutTrackEnded);
+      this.cameraVideoTrack.removeEventListener('ended', this.onCameraEnded);
+      safeStop(this.outTrack);
+      if (this.cameraVideoTrack.readyState === 'live') safeStop(this.cameraVideoTrack);
+      try {
+        this.video.pause();
+      } catch (error) {
+        // ignore
+      }
+      this.video.srcObject = null;
+      this.video.remove();
+      this.canvas.remove();
+      unregisterProcessor(this);
+    }
+  }
+
+  const nativeGetUserMedia = mediaDevices.getUserMedia.bind(mediaDevices);
+
+  mediaDevices.getUserMedia = async function getUserMedia(constraints) {
+    if (!requestsVideo(constraints)) return nativeGetUserMedia(constraints);
+
+    const cfg = await waitForConfig();
+    if (!cfg || !cfg.enabled) return nativeGetUserMedia(constraints);
+
+    const cameraStream = await nativeGetUserMedia(constraints);
+    let processor;
+    try {
+      processor = await CameraProcessor.create(cameraStream);
+    } catch (error) {
+      console.warn(`${LOG_PREFIX} processing failed; using the camera directly.`, error);
+      return cameraStream;
+    }
+    if (!processor) return cameraStream;
+
+    processor.start();
+    const output = new MediaStream();
+    output.addTrack(processor.outTrack);
+    for (const audioTrack of cameraStream.getAudioTracks()) output.addTrack(audioTrack);
+    return output;
+  };
+})();
