@@ -8,6 +8,7 @@
   const scopeRow = document.getElementById('scope-row');
   const scopeBtns = Array.from(document.querySelectorAll('.scope-btn'));
   const panelBtn = document.getElementById('panel-btn');
+  const previewBtn = document.getElementById('preview-btn');
   const siteEl = document.getElementById('site');
   const statusEl = document.getElementById('status');
   const noteEl = document.getElementById('note');
@@ -33,6 +34,7 @@
 
   const key = storageKey(origin);
   siteEl.textContent = origin;
+  previewBtn.hidden = false;
 
   const state = { globalFraming: normalizeFraming(null), site: normalizeSite(null) };
   const readStored = async () => {
@@ -139,6 +141,17 @@
     const next = normalizeSite({ ...fresh.site, enabled: true, panelOpen: true });
     await browser.storage.local.set({ [key]: next });
     window.close();
+  });
+
+  previewBtn.addEventListener('click', async () => {
+    try {
+      await browser.tabs.create({
+        url: browser.runtime.getURL('preview/preview.html?origin=' + encodeURIComponent(origin)),
+      });
+      window.close();
+    } catch (error) {
+      noteEl.textContent = 'プレビューページを開けませんでした。';
+    }
   });
 
   browser.storage.onChanged.addListener((changes, area) => {
