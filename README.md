@@ -18,7 +18,7 @@
 4. Use − / + to zoom (1–5×, 10 segments). Choose the output aspect ratio with the ratio icons, flip the image with the mirror icon, or press reset to return to the initial state.
 5. Click outside the panel or press Esc to hide it. To stop using it on the current site, click "Disable on this site".
 
-The framing is saved automatically and shared across all sites. If you enable the extension while the camera is already active, turn the camera off and on in the call app or reload the page.
+The framing is saved automatically and shared across all sites. Enabling the extension while the camera is already active, or disabling a site during a call, takes effect on the next camera request; turn the camera off and on in the call app or reload the page for the change to apply.
 
 The panel language follows your browser's language setting (English or Japanese).
 
