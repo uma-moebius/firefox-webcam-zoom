@@ -41,7 +41,14 @@ The only permissions are `storage` and `https://*/*` (to replace `getUserMedia` 
 
 ### Development
 
-No build step. After making changes, reload the extension in `about:debugging` and reload the page. There are no automated tests.
+No build step. Requires Node.js 22.19+ and Firefox. GitHub Actions runs the same checks.
+
+```sh
+npm ci
+npm test
+npm run lint
+npm run build
+```
 
 ### Project structure
 
@@ -59,6 +66,10 @@ icons/
   icon.svg / icon-{16,32,48,96,128}.png
 docs/
   screenshot.png / README.ja.md
+test/
+  *.test.mjs / fixtures/
+.github/workflows/ci.yml
+package.json / web-ext-config.mjs
 ```
 
 ### Limitations

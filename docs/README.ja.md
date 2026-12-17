@@ -41,7 +41,14 @@ Firefox 140 以上。AMO 未公開のため、一時的なアドオンとして�
 
 ### 開発
 
-ビルド不要です。変更後は `about:debugging` で拡張機能を再読み込みし、ページも再読み込みしてください。自動テストはありません。
+ビルド不要です。Node.js 22.19+ と Firefox が必要です。GitHub Actions でも同じチェックを実行します。
+
+```sh
+npm ci
+npm test
+npm run lint
+npm run build
+```
 
 ### ファイル構成
 
@@ -59,6 +66,10 @@ icons/
   icon.svg / icon-{16,32,48,96,128}.png
 docs/
   screenshot.png / README.ja.md
+test/
+  *.test.mjs / fixtures/
+.github/workflows/ci.yml
+package.json / web-ext-config.mjs
 ```
 
 ### 制限
