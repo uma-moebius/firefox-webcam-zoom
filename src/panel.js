@@ -119,7 +119,8 @@
         touch-action: none;
       }
       .crop[hidden] { display: none; }
-      .handle {
+      /* Invisible hit areas for dragging the crop corners */
+      .corner-hit {
         position: absolute;
         width: 18px;
         height: 18px;
@@ -127,10 +128,10 @@
         background: transparent;
         touch-action: none;
       }
-      .handle[data-handle="nw"] { left: 0; top: 0; cursor: nwse-resize; }
-      .handle[data-handle="ne"] { left: 100%; top: 0; cursor: nesw-resize; }
-      .handle[data-handle="sw"] { left: 0; top: 100%; cursor: nesw-resize; }
-      .handle[data-handle="se"] { left: 100%; top: 100%; cursor: nwse-resize; }
+      .corner-hit[data-handle="nw"] { left: 0; top: 0; cursor: nwse-resize; }
+      .corner-hit[data-handle="ne"] { left: 100%; top: 0; cursor: nesw-resize; }
+      .corner-hit[data-handle="sw"] { left: 0; top: 100%; cursor: nesw-resize; }
+      .corner-hit[data-handle="se"] { left: 100%; top: 100%; cursor: nwse-resize; }
       .waiting {
         position: absolute;
         inset: 0;
@@ -305,10 +306,10 @@
         <div class="stage">
           <canvas class="preview"></canvas>
           <div class="crop" hidden>
-            <span class="handle" data-handle="nw"></span>
-            <span class="handle" data-handle="ne"></span>
-            <span class="handle" data-handle="sw"></span>
-            <span class="handle" data-handle="se"></span>
+            <span class="corner-hit" data-handle="nw"></span>
+            <span class="corner-hit" data-handle="ne"></span>
+            <span class="corner-hit" data-handle="sw"></span>
+            <span class="corner-hit" data-handle="se"></span>
           </div>
           <div class="waiting"><strong class="waiting-title">カメラの映像を待っています…</strong><span class="waiting-detail">通話でカメラをオンにすると反映されます</span></div>
         </div>
@@ -521,7 +522,7 @@
 
       dom.crop.addEventListener('pointerdown', (event) => {
         if (event.button !== 0) return;
-        if (event.target.closest('.handle')) return;
+        if (event.target.closest('.corner-hit')) return;
         event.preventDefault();
         event.stopPropagation();
         const box = cropGeometry(framing, sourceAspect);
@@ -537,13 +538,13 @@
         dom.crop.setPointerCapture(event.pointerId);
       });
 
-      shadow.querySelectorAll('.handle').forEach((handle) => {
-        handle.addEventListener('pointerdown', (event) => {
+      shadow.querySelectorAll('.corner-hit').forEach((hit) => {
+        hit.addEventListener('pointerdown', (event) => {
           if (event.button !== 0) return;
           event.preventDefault();
           event.stopPropagation();
           const box = cropGeometry(framing, sourceAspect);
-          const corner = handle.dataset.handle;
+          const corner = hit.dataset.handle;
           const signX = corner.includes('e') ? 1 : -1;
           const signY = corner.includes('s') ? 1 : -1;
           drag = {
@@ -556,7 +557,7 @@
             signY,
             stageRect: dom.stage.getBoundingClientRect(),
           };
-          handle.setPointerCapture(event.pointerId);
+          hit.setPointerCapture(event.pointerId);
         });
       });
 
