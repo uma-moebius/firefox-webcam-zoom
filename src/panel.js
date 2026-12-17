@@ -661,7 +661,10 @@
       host.id = 'webcam-zoom-host';
       host.style.cssText = FLOATING_HOST_STYLE;
       const shadow = host.attachShadow({ mode: 'open' });
-      shadow.innerHTML = PANEL_HTML;
+      const parsed = new DOMParser().parseFromString(PANEL_HTML, 'text/html');
+      for (const node of [...parsed.head.childNodes, ...parsed.body.childNodes]) {
+        shadow.appendChild(document.importNode(node, true));
+      }
 
       const $ = (selector) => shadow.querySelector(selector);
       const panelEl = $('.panel');
