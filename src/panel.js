@@ -332,9 +332,8 @@
           <div class="actions">
             <button type="button" class="btn" data-act="mirror" aria-pressed="false" title="左右反転" aria-label="左右反転">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 3v18" stroke-dasharray="2 2" />
-                <path d="M9 7 4 12l5 5V7Z" />
-                <path d="M15 7l5 5-5 5V7Z" />
+                <path d="M4 8h14l-4.5-4.5" />
+                <path d="M20 16H6l4.5 4.5" />
               </svg>
             </button>
             <button type="button" class="btn" data-act="reset" title="画角をリセット" aria-label="画角をリセット">
