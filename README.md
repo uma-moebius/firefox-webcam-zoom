@@ -1,65 +1,72 @@
+<p align="center"><a href="docs/README.ja.md">日本語</a> · English</p>
+
 <div align="center">
-  <img src="icons/icon-128.png" width="72" height="72" alt="Webcam Zoom アイコン" />
+  <img src="icons/icon-128.png" width="72" height="72" alt="Webcam Zoom icon" />
   <h1>Webcam Zoom</h1>
-  <p>ビデオ通話のカメラ映像を、ページ内でズーム・切り抜きできる Firefox 拡張機能です。<br />映像処理はブラウザ内で完結し、外部へ送信しません。</p>
+  <p>Zoom and crop your webcam video inside video call pages in Firefox.<br />All processing stays in your browser and is never sent anywhere.</p>
 </div>
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="操作パネル" width="520" />
+  <img src="docs/screenshot.png" alt="Control panel" width="520" />
 </p>
 
-## 使い方
+## Usage
 
-1. 通話サイトを開き、ツールバーの Webcam Zoom アイコンを押す
-2. ページ右上に操作パネルが表示される（もう一度押すと表示／非表示）
-3. プレビューの枠をドラッグして移動、四隅で拡大縮小
-4. − / + でズーム（1〜5 倍、10 目盛り）、比率アイコンで出力比率、反転アイコンで左右反転、リセットで初期状態に戻す
-5. パネルの外側をクリックするか Esc で隠す。そのサイトで使わないときは「このサイトで使わない」を押す
+1. Open a video call site and click the Webcam Zoom toolbar icon.
+2. The control panel appears in the top-right corner of the page. Click the icon again to show or hide it.
+3. Drag the frame in the preview to move the crop area, or drag its corners to resize it.
+4. Use − / + to zoom (1–5×, 10 segments). Choose the output aspect ratio with the ratio icons, flip the image with the mirror icon, or press reset to return to the initial state.
+5. Click outside the panel or press Esc to hide it. To stop using it on the current site, click "Disable on this site".
 
-画角は全サイト共通で自動保存されます。カメラが動作中のまま有効にした場合は、通話アプリでカメラを OFF→ON するかページを再読み込みしてください。
+The framing is saved automatically and shared across all sites. If you enable the extension while the camera is already active, turn the camera off and on in the call app or reload the page.
 
-## インストール
+The panel language follows your browser's language setting (English or Japanese).
 
-Firefox 140 以上。AMO 未公開のため、一時的なアドオンとして読み込みます。
+## Installation
 
-1. `about:debugging#/runtime/this-firefox` を開く
-2. 「一時的なアドオンを読み込む…」で `manifest.json` を選ぶ
-3. 通話ページを再読み込みする
+Requires Firefox 140 or later. The extension is not yet published on AMO, so load it as a temporary add-on.
 
-## プライバシーと権限
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Click "Load Temporary Add-on…" and choose `manifest.json`.
+3. Reload the video call page.
 
-カメラ映像はブラウザ内の canvas で処理し、保存も送信もしません。ネットワーク通信・解析・テレメトリはありません。保存するのは `browser.storage.local` の設定のみ（全サイト共通の画角と、サイトごとの ON/OFF・パネル表示）です。
+## Privacy and permissions
 
-権限は `storage` と `http://*/*` / `https://*/*`（`getUserMedia` の差し替えとパネル表示）のみです。`data_collection_permissions` は `none` です。
+Camera frames are processed in a canvas inside your browser and are never stored or sent. There is no network communication, analytics, or telemetry. The only data saved is your settings in `browser.storage.local` (the shared framing and each site's enabled/panel state).
+
+The only permissions are `storage` and `http://*/*` / `https://*/*` (to replace `getUserMedia` and show the panel). `data_collection_permissions` is set to `none`.
 
 <details>
-<summary>開発・ファイル構成・制限</summary>
+<summary>Development, project structure, and limitations</summary>
 
-### 開発
+### Development
 
-ビルド不要です。変更後は `about:debugging` で拡張機能を再読み込みし、ページも再読み込みしてください。自動テストはありません。
+No build step. After making changes, reload the extension in `about:debugging` and reload the page. There are no automated tests.
 
-### ファイル構成
+### Project structure
 
 ```
 manifest.json
+_locales/
+  en/messages.json / ja/messages.json
 src/
-  background.js  ツールバーアイコンでサイト設定とパネル表示を切り替える
-  settings.js    画角・サイト設定の既定値、正規化、切り抜き計算
-  panel.js       操作パネルの UI、プレビュー描画、切り抜き操作
-  content.js     設定の読み書き、ページ同期、パネルの表示制御
-  page-patch.js  getUserMedia をラップし、canvas 経由で映像を差し替える
+  background.js  Toggles the site state and panel visibility when the toolbar icon is clicked
+  settings.js    Defaults, normalization, and crop math for framing and site settings
+  panel.js       Control panel UI, preview drawing, and crop interactions
+  content.js     Reads/writes settings, syncs the page, and controls the panel
+  page-patch.js  Wraps getUserMedia and replaces the video track via canvas
 icons/
   icon.svg / icon-{16,32,48,96,128}.png
-docs/screenshot.png
+docs/
+  screenshot.png / README.ja.md
 ```
 
-### 制限
+### Limitations
 
-- トップレベルの http / https ページのみ対象（iframe 内は不可）
-- 有効化より前に始まったカメラや、設定読み込み前に取得されたカメラ（約 1 秒以内）には割り込めない
-- ブラウザ外のアプリや仮想カメラデバイスとしては使えない
+- Only top-level http / https pages are supported (iframes are not).
+- Cameras started before the extension is enabled, or acquired before settings load (within about 1 second), cannot be replaced.
+- Does not work in apps outside the browser or as a virtual camera device.
 
 </details>
 
-リリース前に `version`・`LICENSE`・`browser_specific_settings.gecko.id` を確定し、`web-ext lint` と実機の Firefox で確認してください。
+Before release, finalize `version` and `browser_specific_settings.gecko.id`, and check with `web-ext lint` and a real Firefox installation.
