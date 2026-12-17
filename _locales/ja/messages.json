@@ -1,0 +1,74 @@
+{
+  "extensionName": {
+    "message": "Webcam Zoom"
+  },
+  "extensionDescription": {
+    "message": "ビデオ通話のカメラ映像をページ内でズーム・切り抜きします。処理はすべてブラウザ内で完結します。"
+  },
+  "panelRegionLabel": {
+    "message": "Webcam Zoom の操作パネル"
+  },
+  "waitingDefaultTitle": {
+    "message": "カメラの映像を待っています…"
+  },
+  "waitingDefaultDetail": {
+    "message": "通話でカメラをオンにすると反映されます"
+  },
+  "waitingWarningTitle": {
+    "message": "カメラはすでに動作中です"
+  },
+  "waitingWarningDetail": {
+    "message": "通話でカメラをOFF→ONすると反映されます"
+  },
+  "zoomOut": {
+    "message": "ズームを下げる"
+  },
+  "zoomIn": {
+    "message": "ズームを上げる"
+  },
+  "zoomValue": {
+    "message": "ズーム $VALUE$ 倍",
+    "placeholders": {
+      "value": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "aspectGroupLabel": {
+    "message": "出力比率"
+  },
+  "aspectTitle": {
+    "message": "比率: $RATIO$",
+    "placeholders": {
+      "ratio": {
+        "content": "$1",
+        "example": "16:9"
+      }
+    }
+  },
+  "aspectSource": {
+    "message": "元のまま"
+  },
+  "aspect16x9": {
+    "message": "16:9"
+  },
+  "aspect4x3": {
+    "message": "4:3"
+  },
+  "aspect1x1": {
+    "message": "1:1"
+  },
+  "aspect9x16": {
+    "message": "9:16"
+  },
+  "mirror": {
+    "message": "左右反転"
+  },
+  "reset": {
+    "message": "画角をリセット"
+  },
+  "disableSite": {
+    "message": "このサイトで使わない"
+  }
+}

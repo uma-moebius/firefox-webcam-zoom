@@ -1,0 +1,74 @@
+{
+  "extensionName": {
+    "message": "Webcam Zoom"
+  },
+  "extensionDescription": {
+    "message": "Zoom and crop your webcam video in video calls. All processing stays local in your browser."
+  },
+  "panelRegionLabel": {
+    "message": "Webcam Zoom controls"
+  },
+  "waitingDefaultTitle": {
+    "message": "Waiting for the camera…"
+  },
+  "waitingDefaultDetail": {
+    "message": "It will be applied when the camera is turned on in the call."
+  },
+  "waitingWarningTitle": {
+    "message": "The camera is already in use"
+  },
+  "waitingWarningDetail": {
+    "message": "Turn the camera off and on in the call to apply it."
+  },
+  "zoomOut": {
+    "message": "Zoom out"
+  },
+  "zoomIn": {
+    "message": "Zoom in"
+  },
+  "zoomValue": {
+    "message": "Zoom $VALUE$×",
+    "placeholders": {
+      "value": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "aspectGroupLabel": {
+    "message": "Output aspect ratio"
+  },
+  "aspectTitle": {
+    "message": "Aspect ratio: $RATIO$",
+    "placeholders": {
+      "ratio": {
+        "content": "$1",
+        "example": "16:9"
+      }
+    }
+  },
+  "aspectSource": {
+    "message": "Original"
+  },
+  "aspect16x9": {
+    "message": "16:9"
+  },
+  "aspect4x3": {
+    "message": "4:3"
+  },
+  "aspect1x1": {
+    "message": "1:1"
+  },
+  "aspect9x16": {
+    "message": "9:16"
+  },
+  "mirror": {
+    "message": "Flip horizontally"
+  },
+  "reset": {
+    "message": "Reset framing"
+  },
+  "disableSite": {
+    "message": "Disable on this site"
+  }
+}

@@ -12,6 +12,8 @@
     cropGeometry,
   } = globalThis.WebcamZoom;
 
+  const t = (key, substitutions) => browser.i18n.getMessage(key, substitutions) || key;
+
   const PREVIEW_WIDTH = 320;
   const MOTION_MS = 180;
   const ZOOM_STEP_CLEAR_MS = 240;
@@ -29,18 +31,19 @@
     const icon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${
       ASPECT_ICONS[option.value] || ASPECT_ICONS.source
     }</svg>`;
-    return `<button type="button" class="aspect-btn" role="radio" aria-checked="false" tabindex="-1" data-aspect="${option.value}" title="比率: ${option.label}" aria-label="比率: ${option.label}">${icon}</button>`;
+    const label = t('aspectTitle', [t(option.labelKey)]);
+    return `<button type="button" class="aspect-btn" role="radio" aria-checked="false" tabindex="-1" data-aspect="${option.value}" title="${label}" aria-label="${label}">${icon}</button>`;
   }).join('');
   const FLOATING_HOST_STYLE =
     'all: initial; display: block; position: fixed; top: 16px; right: 16px; z-index: 2147483647;';
   const DEFAULT_WAITING = Object.freeze({
-    title: 'カメラの映像を待っています…',
-    detail: '通話でカメラをオンにすると反映されます',
+    title: t('waitingDefaultTitle'),
+    detail: t('waitingDefaultDetail'),
     warning: false,
   });
   const RAW_CAMERA_WAITING = Object.freeze({
-    title: 'カメラはすでに動作中です',
-    detail: '通話でカメラをOFF→ONすると反映されます',
+    title: t('waitingWarningTitle'),
+    detail: t('waitingWarningDetail'),
     warning: true,
   });
 
@@ -312,7 +315,7 @@
       .disable-btn:hover { background: var(--surface-control); color: var(--text); }
       .disable-btn:active { opacity: 0.8; }
     </style>
-    <div class="panel" role="region" aria-label="Webcam Zoom の操作パネル">
+    <div class="panel" role="region" aria-label="${t('panelRegionLabel')}">
       <div class="body">
         <div class="stage">
           <canvas class="preview"></canvas>
@@ -322,10 +325,10 @@
             <span class="corner-hit" data-handle="sw"></span>
             <span class="corner-hit" data-handle="se"></span>
           </div>
-          <div class="waiting"><strong class="waiting-title">カメラの映像を待っています…</strong><span class="waiting-detail">通話でカメラをオンにすると反映されます</span></div>
+          <div class="waiting"><strong class="waiting-title">${t('waitingDefaultTitle')}</strong><span class="waiting-detail">${t('waitingDefaultDetail')}</span></div>
         </div>
         <div class="zoom">
-          <button type="button" class="zoom-btn" data-act="zoom-out" title="ズームを下げる" aria-label="ズームを下げる" aria-describedby="zoom-value">
+          <button type="button" class="zoom-btn" data-act="zoom-out" title="${t('zoomOut')}" aria-label="${t('zoomOut')}" aria-describedby="zoom-value">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
               <path d="M5 12h14" />
             </svg>
@@ -334,26 +337,26 @@
             <div class="segments-base" aria-hidden="true">${ZOOM_SEGMENTS_HTML}</div>
             <div class="segments-fill" aria-hidden="true">${ZOOM_SEGMENTS_HTML}</div>
           </div>
-          <button type="button" class="zoom-btn" data-act="zoom-in" title="ズームを上げる" aria-label="ズームを上げる" aria-describedby="zoom-value">
+          <button type="button" class="zoom-btn" data-act="zoom-in" title="${t('zoomIn')}" aria-label="${t('zoomIn')}" aria-describedby="zoom-value">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
               <path d="M5 12h14M12 5v14" />
             </svg>
           </button>
-          <span class="sr-only zoom-value" id="zoom-value" role="status" aria-live="polite" aria-atomic="true">ズーム 1 倍</span>
+          <span class="sr-only zoom-value" id="zoom-value" role="status" aria-live="polite" aria-atomic="true">${t('zoomValue', ['1'])}</span>
         </div>
         <div class="row toolbar">
-          <div class="aspect-group" role="radiogroup" aria-label="出力比率">
+          <div class="aspect-group" role="radiogroup" aria-label="${t('aspectGroupLabel')}">
             <span class="aspect-indicator" aria-hidden="true"></span>
             ${ASPECT_BUTTONS_HTML}
           </div>
           <div class="actions">
-            <button type="button" class="btn" data-act="mirror" aria-pressed="false" title="左右反転" aria-label="左右反転">
+            <button type="button" class="btn" data-act="mirror" aria-pressed="false" title="${t('mirror')}" aria-label="${t('mirror')}">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M4 8h14l-4.5-4.5" />
                 <path d="M20 16H6l4.5 4.5" />
               </svg>
             </button>
-            <button type="button" class="btn" data-act="reset" title="画角をリセット" aria-label="画角をリセット">
+            <button type="button" class="btn" data-act="reset" title="${t('reset')}" aria-label="${t('reset')}">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
                 <path d="M3 3v5h5" />
@@ -362,7 +365,7 @@
           </div>
         </div>
         <div class="footer">
-          <button type="button" class="disable-btn" data-act="disable">このサイトで使わない</button>
+          <button type="button" class="disable-btn" data-act="disable">${t('disableSite')}</button>
         </div>
       </div>
     </div>
@@ -435,7 +438,7 @@
       if (!dom) return;
       const zoomProgress = ((framing.zoom - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM)) * 100;
       dom.zoomEl.style.setProperty('--zoom-progress', `${zoomProgress}%`);
-      const zoomText = `ズーム ${Math.round(framing.zoom * 100) / 100} 倍`;
+      const zoomText = t('zoomValue', [String(Math.round(framing.zoom * 100) / 100)]);
       if (dom.zoomValue.textContent !== zoomText) dom.zoomValue.textContent = zoomText;
       dom.zoomOutBtn.disabled = framing.zoom <= MIN_ZOOM;
       dom.zoomInBtn.disabled = framing.zoom >= MAX_ZOOM;

@@ -8,11 +8,11 @@
   // Aspect values and ratio logic are duplicated between isolated-world settings.js
   // (source of truth) and MAIN-world page-patch.js; keep them in sync.
   const ASPECT_OPTIONS = Object.freeze([
-    Object.freeze({ value: 'source', label: '元のまま' }),
-    Object.freeze({ value: '16:9', label: '16:9' }),
-    Object.freeze({ value: '4:3', label: '4:3' }),
-    Object.freeze({ value: '1:1', label: '1:1' }),
-    Object.freeze({ value: '9:16', label: '9:16' }),
+    Object.freeze({ value: 'source', labelKey: 'aspectSource' }),
+    Object.freeze({ value: '16:9', labelKey: 'aspect16x9' }),
+    Object.freeze({ value: '4:3', labelKey: 'aspect4x3' }),
+    Object.freeze({ value: '1:1', labelKey: 'aspect1x1' }),
+    Object.freeze({ value: '9:16', labelKey: 'aspect9x16' }),
   ]);
 
   const DEFAULT_FRAMING = Object.freeze({

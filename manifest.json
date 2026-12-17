@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Webcam Zoom",
+  "name": "__MSG_extensionName__",
   "version": "0.5.0",
-  "description": "Zoom and crop your webcam in video calls. All processing stays local in your browser.",
+  "description": "__MSG_extensionDescription__",
+  "default_locale": "en",
   "browser_specific_settings": {
     "gecko": {
       "id": "{d5c7480f-613c-4ed5-877d-033ac0214e4b}",
@@ -22,7 +23,7 @@
     "128": "icons/icon-128.png"
   },
   "action": {
-    "default_title": "Webcam Zoom",
+    "default_title": "__MSG_extensionName__",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png",
