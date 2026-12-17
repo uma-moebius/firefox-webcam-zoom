@@ -4,6 +4,9 @@
   const MIN_ZOOM = 1;
   const MAX_ZOOM = 5;
   const GLOBAL_FRAMING_KEY = 'framing:global';
+  const DEFAULT_SOURCE_ASPECT = 16 / 9;
+  // Aspect values and ratio logic are duplicated between isolated-world settings.js
+  // (source of truth) and MAIN-world page-patch.js; keep them in sync.
   const ASPECT_OPTIONS = Object.freeze([
     Object.freeze({ value: 'source', label: '元のまま' }),
     Object.freeze({ value: '16:9', label: '16:9' }),
@@ -35,7 +38,7 @@
   function aspectRatioValue(aspect, sourceAspect) {
     switch (aspect) {
       case '16:9':
-        return 16 / 9;
+        return DEFAULT_SOURCE_ASPECT;
       case '4:3':
         return 4 / 3;
       case '1:1':
@@ -64,7 +67,7 @@
     const sa =
       typeof sourceAspect === 'number' && Number.isFinite(sourceAspect) && sourceAspect > 0
         ? sourceAspect
-        : 16 / 9;
+        : DEFAULT_SOURCE_ASPECT;
     const ratio = aspectRatioValue(f.aspect, sa);
     let width;
     let height;
@@ -108,6 +111,7 @@
     ASPECT_OPTIONS,
     DEFAULT_FRAMING,
     DEFAULT_SITE,
+    DEFAULT_SOURCE_ASPECT,
     clamp,
     normalizeAspect,
     aspectRatioValue,

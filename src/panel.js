@@ -364,7 +364,7 @@
     let framing = { ...DEFAULT_FRAMING };
     let waiting = { ...DEFAULT_WAITING };
     let dom = null;
-    let sourceAspect = 16 / 9;
+    let sourceAspect = DEFAULT_SOURCE_ASPECT;
     let rafId = null;
     let drag = null;
     let fullscreenListening = false;
@@ -375,7 +375,7 @@
 
     function liveSourceAspect() {
       const source = getSource();
-      let aspect = 16 / 9;
+      let aspect = DEFAULT_SOURCE_ASPECT;
       if (source && source.readyState >= 2 && source.videoWidth > 0 && source.videoHeight > 0) {
         aspect = source.videoWidth / source.videoHeight;
       }
@@ -435,7 +435,7 @@
       if (!dom || !dom.ctx) return;
       const source = getSource();
       if (!source || source.readyState < 2 || !source.videoWidth || !source.videoHeight) {
-        sourceAspect = 16 / 9;
+        sourceAspect = DEFAULT_SOURCE_ASPECT;
         dom.crop.hidden = true;
         dom.waiting.hidden = false;
         applyWaiting();
