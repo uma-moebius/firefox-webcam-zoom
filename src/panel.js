@@ -99,6 +99,17 @@
         }
       }
       .panel *, .panel *::before, .panel *::after { box-sizing: border-box; }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
       .body { margin-top: 0; }
       .stage {
         position: relative;
@@ -314,7 +325,7 @@
           <div class="waiting"><strong class="waiting-title">カメラの映像を待っています…</strong><span class="waiting-detail">通話でカメラをオンにすると反映されます</span></div>
         </div>
         <div class="zoom">
-          <button type="button" class="zoom-btn" data-act="zoom-out" title="ズームを下げる" aria-label="ズームを下げる">
+          <button type="button" class="zoom-btn" data-act="zoom-out" title="ズームを下げる" aria-label="ズームを下げる" aria-describedby="zoom-value">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
               <path d="M5 12h14" />
             </svg>
@@ -323,11 +334,12 @@
             <div class="segments-base" aria-hidden="true">${ZOOM_SEGMENTS_HTML}</div>
             <div class="segments-fill" aria-hidden="true">${ZOOM_SEGMENTS_HTML}</div>
           </div>
-          <button type="button" class="zoom-btn" data-act="zoom-in" title="ズームを上げる" aria-label="ズームを上げる">
+          <button type="button" class="zoom-btn" data-act="zoom-in" title="ズームを上げる" aria-label="ズームを上げる" aria-describedby="zoom-value">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
               <path d="M5 12h14M12 5v14" />
             </svg>
           </button>
+          <span class="sr-only zoom-value" id="zoom-value" role="status" aria-live="polite" aria-atomic="true">ズーム 1 倍</span>
         </div>
         <div class="row toolbar">
           <div class="aspect-group" role="radiogroup" aria-label="出力比率">
@@ -423,6 +435,8 @@
       if (!dom) return;
       const zoomProgress = ((framing.zoom - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM)) * 100;
       dom.zoomEl.style.setProperty('--zoom-progress', `${zoomProgress}%`);
+      const zoomText = `ズーム ${Math.round(framing.zoom * 100) / 100} 倍`;
+      if (dom.zoomValue.textContent !== zoomText) dom.zoomValue.textContent = zoomText;
       dom.zoomOutBtn.disabled = framing.zoom <= MIN_ZOOM;
       dom.zoomInBtn.disabled = framing.zoom >= MAX_ZOOM;
       dom.aspectBtns.forEach((button) => {
@@ -664,6 +678,7 @@
         zoomEl: $('.zoom'),
         zoomOutBtn: $('[data-act="zoom-out"]'),
         zoomInBtn: $('[data-act="zoom-in"]'),
+        zoomValue: $('.zoom-value'),
         aspectGroup: $('.aspect-group'),
         aspectIndicator: $('.aspect-indicator'),
         aspectBtns: Array.from(shadow.querySelectorAll('.aspect-btn')),
