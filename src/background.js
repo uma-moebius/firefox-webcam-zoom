@@ -5,7 +5,7 @@
   const LOG_PREFIX = '[Webcam Zoom]';
 
   browser.action.onClicked.addListener(async (tab) => {
-    if (!tab || typeof tab.id !== 'number' || typeof tab.url !== 'string') return;
+    if (!tab || typeof tab.url !== 'string') return;
     let url;
     try {
       url = new URL(tab.url);

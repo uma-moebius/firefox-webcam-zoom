@@ -17,7 +17,8 @@
   const OFFSCREEN_STYLE =
     'position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
   const SOURCE_ATTR = 'data-webcam-zoom-source';
-  const OUTPUT_ATTR = 'data-webcam-zoom-output';
+  // Aspect values and ratio logic are duplicated between isolated-world settings.js
+  // (source of truth) and MAIN-world page-patch.js; keep them in sync.
   const ASPECT_VALUES = ['source', '16:9', '4:3', '1:1', '9:16'];
   const FALLBACK_CONFIG = Object.freeze({
     zoom: 1,
@@ -271,12 +272,10 @@
     if (activeProcessor === processor) return;
     if (activeProcessor) {
       activeProcessor.video.removeAttribute(SOURCE_ATTR);
-      activeProcessor.canvas.removeAttribute(OUTPUT_ATTR);
     }
     activeProcessor = processor;
     if (processor) {
       processor.video.setAttribute(SOURCE_ATTR, '');
-      processor.canvas.setAttribute(OUTPUT_ATTR, '');
     }
   }
 
