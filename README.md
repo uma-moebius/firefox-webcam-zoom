@@ -1,8 +1,12 @@
-# Webcam Zoom
+<div align="center">
+  <img src="icons/icon-128.png" width="72" height="72" alt="Webcam Zoom アイコン" />
+  <h1>Webcam Zoom</h1>
+  <p>ビデオ通話のカメラ映像を、ページ内でズーム・切り抜きできる Firefox 拡張機能です。<br />映像処理はブラウザ内で完結し、外部へ送信しません。</p>
+</div>
 
-ビデオ通話のカメラ映像を、ページ内でズーム・切り抜きできる Firefox 拡張機能です。映像処理はブラウザ内で完結し、外部へ送信しません。
-
-<img src="docs/screenshot.png" alt="操作パネル" width="720" />
+<p align="center">
+  <img src="docs/screenshot.png" alt="操作パネル" width="520" />
+</p>
 
 ## 使い方
 
