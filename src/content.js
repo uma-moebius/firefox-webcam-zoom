@@ -25,8 +25,10 @@
   let globalFraming = { ...DEFAULT_FRAMING };
   let settingsLoaded = false;
   let panel = null;
-  let saveTimer = null;
-  const pendingSaves = new Set();
+  let framingSaveTimer = null;
+  let framingDirty = false;
+  const ownFramingWrites = new Set();
+  const ownSiteWrites = new Set();
   let pageStatus = { active: false, rawCameraActive: false };
 
   const postToPage = (message) => window.postMessage({ [TAG]: message }, '*');
@@ -66,23 +68,32 @@
 
   browser.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
-    const globalChange = changes[GLOBAL_FRAMING_KEY];
-    const siteChange = changes[STORAGE_KEY];
-    if (!globalChange && !siteChange) return;
+    let changed = false;
 
+    const globalChange = changes[GLOBAL_FRAMING_KEY];
     if (globalChange) {
-      globalFraming = normalizeFraming(globalChange.newValue);
-      pendingSaves.delete(GLOBAL_FRAMING_KEY);
+      const next = normalizeFraming(globalChange.newValue);
+      const isOwnWrite = ownFramingWrites.delete(JSON.stringify(next));
+      if (!isOwnWrite) {
+        clearTimeout(framingSaveTimer);
+        framingSaveTimer = null;
+        framingDirty = false;
+        globalFraming = next;
+        changed = true;
+      }
     }
+
+    const siteChange = changes[STORAGE_KEY];
     if (siteChange) {
-      site = normalizeSite(siteChange.newValue);
-      pendingSaves.delete(STORAGE_KEY);
+      const next = normalizeSite(siteChange.newValue);
+      const isOwnWrite = ownSiteWrites.delete(JSON.stringify(next));
+      if (!isOwnWrite) {
+        site = next;
+        changed = true;
+      }
     }
-    if (!pendingSaves.size) {
-      clearTimeout(saveTimer);
-      saveTimer = null;
-    }
-    afterSettingsChange();
+
+    if (changed) afterSettingsChange();
   });
 
   function afterSettingsChange() {
@@ -90,30 +101,34 @@
     sync();
   }
 
-  function flushSave() {
-    clearTimeout(saveTimer);
-    saveTimer = null;
-    if (!pendingSaves.size) return;
-
-    const keys = Array.from(pendingSaves);
-    pendingSaves.clear();
-    const payload = {};
-    if (keys.includes(GLOBAL_FRAMING_KEY)) payload[GLOBAL_FRAMING_KEY] = globalFraming;
-    if (keys.includes(STORAGE_KEY)) payload[STORAGE_KEY] = site;
-    browser.storage.local.set(payload).catch((error) => {
-      console.warn(`${LOG_PREFIX} failed to save settings`, error);
+  function writeFraming() {
+    clearTimeout(framingSaveTimer);
+    framingSaveTimer = null;
+    if (!framingDirty) return;
+    framingDirty = false;
+    const value = globalFraming;
+    const serialized = JSON.stringify(value);
+    ownFramingWrites.add(serialized);
+    browser.storage.local.set({ [GLOBAL_FRAMING_KEY]: value }).catch((error) => {
+      ownFramingWrites.delete(serialized);
+      console.warn(`${LOG_PREFIX} failed to save framing`, error);
     });
   }
 
-  function scheduleSave(key) {
-    pendingSaves.add(key);
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(flushSave, SAVE_DELAY_MS);
+  function scheduleFramingSave() {
+    framingDirty = true;
+    clearTimeout(framingSaveTimer);
+    framingSaveTimer = setTimeout(writeFraming, SAVE_DELAY_MS);
   }
 
-  function saveNow(key) {
-    pendingSaves.add(key);
-    flushSave();
+  function writeSite() {
+    const value = site;
+    const serialized = JSON.stringify(value);
+    ownSiteWrites.add(serialized);
+    browser.storage.local.set({ [STORAGE_KEY]: value }).catch((error) => {
+      ownSiteWrites.delete(serialized);
+      console.warn(`${LOG_PREFIX} failed to save site`, error);
+    });
   }
 
   // The panel clamps the crop geometry before calling this. Applying the patch synchronously
@@ -121,14 +136,14 @@
   // the updated framing.
   function updateFraming(patch) {
     globalFraming = normalizeFraming({ ...globalFraming, ...patch });
-    scheduleSave(GLOBAL_FRAMING_KEY);
+    scheduleFramingSave();
     afterSettingsChange();
   }
 
   function updateSite(patch) {
     site = normalizeSite({ ...site, ...patch });
     afterSettingsChange();
-    saveNow(STORAGE_KEY);
+    writeSite();
   }
 
   function waitingState() {
@@ -159,7 +174,7 @@
       const created = createPanel({
         getSource: () => document.querySelector(SOURCE_SELECTOR),
         onFramingChange: updateFraming,
-        onFramingCommit: flushSave,
+        onFramingCommit: writeFraming,
         onClose: () => updateSite({ panelOpen: false }),
         onDisable: () => updateSite({ enabled: false }),
       });
