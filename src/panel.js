@@ -18,7 +18,9 @@
   const MOTION_MS = 180;
   const ZOOM_STEP_CLEAR_MS = 240;
   const ZOOM_SEGMENTS = 10;
-  const ZOOM_SEGMENT_SPAN = (MAX_ZOOM - MIN_ZOOM) / ZOOM_SEGMENTS;
+  const ZOOM_RATIO = MAX_ZOOM / MIN_ZOOM;
+  const ZOOM_LOG_RATIO = Math.log(ZOOM_RATIO);
+  const zoomToProgress = (zoom) => Math.log(zoom / MIN_ZOOM) / ZOOM_LOG_RATIO;
   const ZOOM_SEGMENTS_HTML = '<span></span>'.repeat(ZOOM_SEGMENTS);
   const ASPECT_ICONS = Object.freeze({
     source: '<rect x="3.5" y="5.5" width="17" height="13" rx="2" stroke-dasharray="3 2.5" />',
@@ -436,7 +438,7 @@
 
     function render() {
       if (!dom) return;
-      const zoomProgress = ((framing.zoom - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM)) * 100;
+      const zoomProgress = zoomToProgress(framing.zoom) * 100;
       dom.zoomEl.style.setProperty('--zoom-progress', `${zoomProgress}%`);
       const zoomText = t('zoomValue', [String(Math.round(framing.zoom * 100) / 100)]);
       if (dom.zoomValue.textContent !== zoomText) dom.zoomValue.textContent = zoomText;
@@ -498,13 +500,13 @@
 
     function bindEvents(shadow) {
       const stepZoom = (direction) => {
-        const position = (framing.zoom - MIN_ZOOM) / ZOOM_SEGMENT_SPAN;
+        const position = zoomToProgress(framing.zoom) * ZOOM_SEGMENTS;
         const epsilon = 1e-6;
         const index =
           direction > 0
             ? Math.min(ZOOM_SEGMENTS, Math.floor(position + epsilon) + 1)
             : Math.max(0, Math.ceil(position - epsilon) - 1);
-        const zoom = MIN_ZOOM + index * ZOOM_SEGMENT_SPAN;
+        const zoom = MIN_ZOOM * Math.pow(ZOOM_RATIO, index / ZOOM_SEGMENTS);
         if (!dom) return;
         dom.zoomEl.classList.add('stepping');
         void dom.zoomEl.offsetWidth;
