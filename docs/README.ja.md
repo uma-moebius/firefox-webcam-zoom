@@ -24,7 +24,7 @@
 
 ## インストール
 
-Firefox 140 以上。AMO 未公開のため、一時的なアドオンとして読み込みます。
+デスクトップ版 Firefox 142 以上。AMO 未公開のため、一時的なアドオンとして読み込みます。
 
 1. `about:debugging#/runtime/this-firefox` を開く
 2. 「一時的なアドオンを読み込む…」で `manifest.json` を選ぶ

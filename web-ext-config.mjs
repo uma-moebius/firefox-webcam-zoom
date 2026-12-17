@@ -5,6 +5,7 @@ export default {
     '.gitignore',
     'README.md',
     'docs',
+    'icons/icon.svg',
     'node_modules',
     'package.json',
     'package-lock.json',

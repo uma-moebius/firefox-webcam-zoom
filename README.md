@@ -24,7 +24,7 @@ The panel language follows your browser's language setting (English or Japanese)
 
 ## Installation
 
-Requires Firefox 140 or later. The extension is not yet published on AMO, so load it as a temporary add-on.
+Requires desktop Firefox 142 or later. The extension is not yet published on AMO, so load it as a temporary add-on.
 
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Click "Load Temporary Add-on…" and choose `manifest.json`.
