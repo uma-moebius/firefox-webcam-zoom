@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import http from 'node:http';
+import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -55,12 +55,18 @@ test('extension smoke test in headless Firefox', { timeout: 120_000 }, async () 
   const geckodriver = path.join(root, 'node_modules', '.bin', 'geckodriver');
   assert.ok(fs.existsSync(geckodriver), 'geckodriver not installed; run npm install');
 
-  const server = http.createServer((request, response) => {
-    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    response.end(testPage);
-  });
+  const server = https.createServer(
+    {
+      key: fs.readFileSync(path.join(root, 'test/fixtures/localhost-key.pem')),
+      cert: fs.readFileSync(path.join(root, 'test/fixtures/localhost-cert.pem')),
+    },
+    (request, response) => {
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      response.end(testPage);
+    },
+  );
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const origin = `http://127.0.0.1:${server.address().port}`;
+  const origin = `https://127.0.0.1:${server.address().port}`;
   const siteKey = `site:${origin}`;
 
   const stagingDir = fs.mkdtempSync(path.join(os.tmpdir(), 'webcam-zoom-ext-'));
@@ -78,6 +84,7 @@ test('extension smoke test in headless Firefox', { timeout: 120_000 }, async () 
   process.env.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS = '1';
   const driver = await new Builder()
     .forBrowser('firefox')
+    .setCapability('acceptInsecureCerts', true)
     .setFirefoxOptions(options)
     .setFirefoxService(service)
     .build();

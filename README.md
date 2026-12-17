@@ -34,7 +34,7 @@ Requires Firefox 140 or later. The extension is not yet published on AMO, so loa
 
 Camera frames are processed in a canvas inside your browser and are never stored or sent. There is no network communication, analytics, or telemetry. The only data saved is your settings in `browser.storage.local` (the shared framing and each site's enabled/panel state).
 
-The only permissions are `storage` and `http://*/*` / `https://*/*` (to replace `getUserMedia` and show the panel). `data_collection_permissions` is set to `none`.
+The only permissions are `storage` and `https://*/*` (to replace `getUserMedia` and show the panel). `data_collection_permissions` is set to `none`.
 
 <details>
 <summary>Development, project structure, and limitations</summary>
@@ -63,7 +63,7 @@ docs/
 
 ### Limitations
 
-- Only top-level http / https pages are supported (iframes are not).
+- Only top-level HTTPS pages are supported (plain HTTP pages and iframes are not).
 - Cameras started before the extension is enabled, or acquired before settings load (within about 1 second), cannot be replaced.
 - Does not work in apps outside the browser or as a virtual camera device.
 

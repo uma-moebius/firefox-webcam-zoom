@@ -34,7 +34,7 @@ Firefox 140 以上。AMO 未公開のため、一時的なアドオンとして�
 
 カメラ映像はブラウザ内の canvas で処理し、保存も送信もしません。ネットワーク通信・解析・テレメトリはありません。保存するのは `browser.storage.local` の設定のみ（全サイト共通の画角と、サイトごとの ON/OFF・パネル表示）です。
 
-権限は `storage` と `http://*/*` / `https://*/*`（`getUserMedia` の差し替えとパネル表示）のみです。`data_collection_permissions` は `none` です。
+権限は `storage` と `https://*/*`（`getUserMedia` の差し替えとパネル表示）のみです。`data_collection_permissions` は `none` です。
 
 <details>
 <summary>開発・ファイル構成・制限</summary>
@@ -63,7 +63,7 @@ docs/
 
 ### 制限
 
-- トップレベルの http / https ページのみ対象（iframe 内は不可）
+- トップレベルの HTTPS ページのみ対象（平文の HTTP ページや iframe 内は不可）
 - 有効化より前に始まったカメラや、設定読み込み前に取得されたカメラ（約 1 秒以内）には割り込めない
 - ブラウザ外のアプリや仮想カメラデバイスとしては使えない
 

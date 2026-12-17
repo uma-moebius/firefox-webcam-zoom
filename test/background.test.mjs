@@ -70,6 +70,7 @@ test('toolbar click ignores unsupported tabs and invalid URLs', async () => {
   await onClicked({});
   await onClicked({ url: 'about:blank' });
   await onClicked({ url: 'file:///tmp/test.html' });
+  await onClicked({ url: 'http://plain.example.com/' });
   await onClicked({ url: 'not a url' });
 
   assert.deepEqual(store, {});

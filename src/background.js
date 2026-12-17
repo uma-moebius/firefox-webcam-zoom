@@ -12,7 +12,7 @@
     } catch (error) {
       return;
     }
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+    if (url.protocol !== 'https:') return;
 
     const key = storageKey(url.origin);
     try {
