@@ -29,7 +29,7 @@
     const icon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${
       ASPECT_ICONS[option.value] || ASPECT_ICONS.source
     }</svg>`;
-    return `<button type="button" class="aspect-btn" data-aspect="${option.value}" title="比率: ${option.label}" aria-label="比率: ${option.label}" aria-pressed="false">${icon}</button>`;
+    return `<button type="button" class="aspect-btn" role="radio" aria-checked="false" tabindex="-1" data-aspect="${option.value}" title="比率: ${option.label}" aria-label="比率: ${option.label}">${icon}</button>`;
   }).join('');
   const FLOATING_HOST_STYLE =
     'all: initial; display: block; position: fixed; top: 16px; right: 16px; z-index: 2147483647;';
@@ -330,7 +330,7 @@
           </button>
         </div>
         <div class="row toolbar">
-          <div class="aspect-group" role="group" aria-label="出力比率">
+          <div class="aspect-group" role="radiogroup" aria-label="出力比率">
             <span class="aspect-indicator" aria-hidden="true"></span>
             ${ASPECT_BUTTONS_HTML}
           </div>
@@ -428,7 +428,8 @@
       dom.aspectBtns.forEach((button) => {
         const active = button.dataset.aspect === framing.aspect;
         button.classList.toggle('on', active);
-        button.setAttribute('aria-pressed', String(active));
+        button.setAttribute('aria-checked', String(active));
+        button.tabIndex = active ? 0 : -1;
       });
       positionAspectIndicator();
       dom.mirrorBtn.classList.toggle('on', framing.mirror);
@@ -501,11 +502,25 @@
       dom.zoomOutBtn.addEventListener('click', () => stepZoom(-1));
       dom.zoomInBtn.addEventListener('click', () => stepZoom(1));
 
+      const selectAspect = (button) => {
+        if (button.dataset.aspect === framing.aspect) return;
+        onFramingChange(centerPatch({ aspect: button.dataset.aspect }));
+        onFramingCommit();
+      };
       dom.aspectBtns.forEach((button) => {
-        button.addEventListener('click', () => {
-          onFramingChange(centerPatch({ aspect: button.dataset.aspect }));
-          onFramingCommit();
-        });
+        button.addEventListener('click', () => selectAspect(button));
+      });
+      dom.aspectGroup.addEventListener('keydown', (event) => {
+        const steps = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+        const step = steps[event.key];
+        if (!step) return;
+        const current = dom.aspectBtns.indexOf(event.target.closest('.aspect-btn'));
+        if (current < 0) return;
+        event.preventDefault();
+        const count = dom.aspectBtns.length;
+        const next = dom.aspectBtns[(current + step + count) % count];
+        next.focus();
+        selectAspect(next);
       });
 
       dom.mirrorBtn.addEventListener('click', () => {
@@ -649,6 +664,7 @@
         zoomEl: $('.zoom'),
         zoomOutBtn: $('[data-act="zoom-out"]'),
         zoomInBtn: $('[data-act="zoom-in"]'),
+        aspectGroup: $('.aspect-group'),
         aspectIndicator: $('.aspect-indicator'),
         aspectBtns: Array.from(shadow.querySelectorAll('.aspect-btn')),
         mirrorBtn: $('[data-act="mirror"]'),
