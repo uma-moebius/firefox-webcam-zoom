@@ -38,6 +38,11 @@
     detail: '通話でカメラをオンにすると反映されます',
     warning: false,
   });
+  const RAW_CAMERA_WAITING = Object.freeze({
+    title: 'カメラはすでに動作中です',
+    detail: '通話でカメラをOFF→ONすると反映されます',
+    warning: true,
+  });
 
   const PANEL_HTML = `
     <style>
@@ -693,13 +698,8 @@
       render();
     }
 
-    function setWaitingState(next) {
-      const src = next && typeof next === 'object' ? next : {};
-      waiting = {
-        title: typeof src.title === 'string' ? src.title : DEFAULT_WAITING.title,
-        detail: typeof src.detail === 'string' ? src.detail : DEFAULT_WAITING.detail,
-        warning: !!src.warning,
-      };
+    function setWaitingWarning(warning) {
+      waiting = { ...(warning ? RAW_CAMERA_WAITING : DEFAULT_WAITING) };
       applyWaiting();
     }
 
@@ -727,7 +727,7 @@
       }
     }
 
-    return { show, update, setWaitingState, destroy };
+    return { show, update, setWaitingWarning, destroy };
   }
 
   globalThis.WebcamZoomPanel = Object.freeze({ createPanel });

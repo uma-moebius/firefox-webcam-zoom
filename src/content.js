@@ -15,11 +15,6 @@
   const SAVE_DELAY_MS = 120;
   const STORAGE_KEY = storageKey(location.origin);
   const SOURCE_SELECTOR = 'video[data-webcam-zoom-source]';
-  const WAITING_DEFAULT = Object.freeze({
-    title: 'カメラの映像を待っています…',
-    detail: '通話でカメラをオンにすると反映されます',
-    warning: false,
-  });
 
   let site = { ...DEFAULT_SITE };
   let globalFraming = { ...DEFAULT_FRAMING };
@@ -146,19 +141,8 @@
     writeSite();
   }
 
-  function waitingState() {
-    if (pageStatus.rawCameraActive && !pageStatus.active) {
-      return {
-        title: 'カメラはすでに動作中です',
-        detail: '通話でカメラをOFF→ONすると反映されます',
-        warning: true,
-      };
-    }
-    return { ...WAITING_DEFAULT };
-  }
-
   function updateWaitingStatus() {
-    if (panel) panel.setWaitingState(waitingState());
+    if (panel) panel.setWaitingWarning(pageStatus.rawCameraActive && !pageStatus.active);
   }
 
   function sync() {
@@ -188,7 +172,7 @@
       return;
     }
     panel.update({ framing: globalFraming });
-    panel.setWaitingState(waitingState());
+    panel.setWaitingWarning(pageStatus.rawCameraActive && !pageStatus.active);
   }
 
   if (!document.documentElement) {
