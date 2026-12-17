@@ -22,8 +22,6 @@
   const DEFAULT_SITE = Object.freeze({
     enabled: false,
     panelOpen: true,
-    framingMode: 'global',
-    framing: null,
   });
 
   const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
@@ -95,32 +93,10 @@
 
   function normalizeSite(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
-    const hasLegacyFraming = 'zoom' in src || 'cx' in src || 'cy' in src || 'mirror' in src;
-    let framingMode = 'global';
-    if (src.framingMode === 'site' || src.framingMode === 'global') {
-      framingMode = src.framingMode;
-    } else if (hasLegacyFraming) {
-      // Before global settings existed, every site stored its own framing at the top level.
-      framingMode = 'site';
-    }
-
-    let framing = null;
-    if (src.framing && typeof src.framing === 'object') {
-      framing = normalizeFraming(src.framing);
-    } else if (hasLegacyFraming) {
-      framing = normalizeFraming(src);
-    }
-
     return {
       enabled: !!src.enabled,
       panelOpen: src.panelOpen !== false,
-      framingMode,
-      framing,
     };
-  }
-
-  function resolveFraming(site, globalFraming) {
-    return site.framingMode === 'site' && site.framing ? site.framing : globalFraming;
   }
 
   const storageKey = (origin) => 'site:' + origin;
@@ -135,10 +111,9 @@
     clamp,
     normalizeAspect,
     aspectRatioValue,
-    cropGeometry,
     normalizeFraming,
+    cropGeometry,
     normalizeSite,
-    resolveFraming,
     storageKey,
   });
 })();

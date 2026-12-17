@@ -12,9 +12,24 @@
   } = globalThis.WebcamZoom;
 
   const PREVIEW_WIDTH = 320;
+  const ZOOM_SEGMENTS = 10;
+  const ZOOM_SEGMENT_SPAN = (MAX_ZOOM - MIN_ZOOM) / ZOOM_SEGMENTS;
+  const ZOOM_SEGMENTS_HTML = '<span></span>'.repeat(ZOOM_SEGMENTS);
+  const ASPECT_ICONS = Object.freeze({
+    source: '<rect x="3.5" y="5.5" width="17" height="13" rx="2" stroke-dasharray="3 2.5" />',
+    '16:9': '<rect x="2.5" y="7" width="19" height="10.5" rx="2" />',
+    '4:3': '<rect x="4" y="6" width="16" height="12" rx="2" />',
+    '1:1': '<rect x="6" y="6" width="12" height="12" rx="2" />',
+    '9:16': '<rect x="7.5" y="4" width="9" height="16" rx="2" />',
+  });
+  const ASPECT_BUTTONS_HTML = ASPECT_OPTIONS.map((option) => {
+    const icon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${
+      ASPECT_ICONS[option.value] || ASPECT_ICONS.source
+    }</svg>`;
+    return `<button type="button" class="aspect-btn" data-aspect="${option.value}" title="比率: ${option.label}" aria-label="比率: ${option.label}" aria-pressed="false">${icon}</button>`;
+  }).join('');
   const FLOATING_HOST_STYLE =
     'all: initial; display: block; position: fixed; top: 16px; right: 16px; z-index: 2147483647;';
-  const INLINE_HOST_STYLE = 'all: initial; display: block;';
   const DEFAULT_WAITING = Object.freeze({
     title: 'カメラの映像を待っています…',
     detail: '通話でカメラをオンにすると反映されます',
@@ -25,21 +40,35 @@
     <style>
       :host { all: initial; }
       .panel {
-        --bg: rgba(24, 24, 27, 0.94);
+        --surface: rgba(24, 24, 27, 0.94);
+        --surface-control: rgba(255, 255, 255, 0.06);
+        --surface-hover: rgba(255, 255, 255, 0.12);
         --text: #f4f4f5;
-        --muted: #a1a1aa;
-        --faint: #71717a;
+        --text-muted: #a1a1aa;
+        --text-faint: #8b8b94;
         --border: rgba(255, 255, 255, 0.16);
-        --control: rgba(255, 255, 255, 0.06);
-        --control-hover: rgba(255, 255, 255, 0.12);
-        --icon-hover: rgba(255, 255, 255, 0.1);
         --accent: #38bdf8;
+        --accent-strong: #0284c7;
+        --accent-border: #0ea5e9;
+        --on-accent: #ffffff;
         --warning: #fbbf24;
+        --range-off: rgba(255, 255, 255, 0.2);
+        --stage-text: #f4f4f5;
+        --stage-text-muted: #a1a1aa;
+        --stage-warning: #fbbf24;
         --shadow: 0 8px 28px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08);
-        width: 312px;
-        padding: 10px 12px 12px;
-        border-radius: 12px;
-        background: var(--bg);
+        --radius-sm: 6px;
+        --radius-md: 8px;
+        --radius-lg: 12px;
+        --radius-pill: 999px;
+        --control-h: 30px;
+        --icon-size: 16px;
+        --transition: 120ms ease;
+        box-sizing: border-box;
+        width: 336px;
+        padding: 12px;
+        border-radius: var(--radius-lg);
+        background: var(--surface);
         color: var(--text);
         font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
         box-shadow: var(--shadow);
@@ -47,40 +76,32 @@
         text-align: left;
         color-scheme: light dark;
       }
-      .panel.inline {
-        box-sizing: border-box;
-        width: 100%;
-        max-width: none;
-        padding: 16px 18px 18px;
-        border-radius: 14px;
-      }
-      .panel.inline .title { font-size: 15px; }
-      .panel.inline .stage { border-radius: 10px; }
       @media (prefers-color-scheme: light) {
         .panel {
-          --bg: rgba(255, 255, 255, 0.96);
+          --surface: rgba(255, 255, 255, 0.96);
+          --surface-control: rgba(0, 0, 0, 0.04);
+          --surface-hover: rgba(0, 0, 0, 0.08);
           --text: #18181b;
-          --muted: #52525b;
-          --faint: #71717a;
+          --text-muted: #52525b;
+          --text-faint: #71717a;
           --border: rgba(0, 0, 0, 0.14);
-          --control: rgba(0, 0, 0, 0.04);
-          --control-hover: rgba(0, 0, 0, 0.08);
-          --icon-hover: rgba(0, 0, 0, 0.07);
           --accent: #0284c7;
+          --accent-strong: #0284c7;
+          --accent-border: #0ea5e9;
+          --on-accent: #ffffff;
           --warning: #b45309;
+          --range-off: rgba(0, 0, 0, 0.16);
           --shadow: 0 8px 28px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.08);
         }
       }
       .panel *, .panel *::before, .panel *::after { box-sizing: border-box; }
-      .head { display: flex; align-items: center; justify-content: space-between; }
-      .title { font-weight: 600; font-size: 13px; letter-spacing: 0.02em; }
-      .body { margin-top: 8px; }
+      .body { margin-top: 0; }
       .stage {
         position: relative;
         width: 100%;
         aspect-ratio: 16 / 9;
         background: #000;
-        border-radius: 8px;
+        border-radius: var(--radius-md);
         overflow: hidden;
         user-select: none;
         touch-action: none;
@@ -96,12 +117,10 @@
       .crop[hidden] { display: none; }
       .handle {
         position: absolute;
-        width: 12px;
-        height: 12px;
-        margin: -6px;
-        border-radius: 50%;
-        background: #fff;
-        box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.35);
+        width: 18px;
+        height: 18px;
+        margin: -9px;
+        background: transparent;
         touch-action: none;
       }
       .handle[data-handle="nw"] { left: 0; top: 0; cursor: nwse-resize; }
@@ -117,118 +136,168 @@
         justify-content: center;
         gap: 4px;
         padding: 0 16px;
-        color: var(--muted);
+        color: var(--stage-text-muted);
         font-size: 12px;
         text-align: center;
       }
       .waiting[hidden] { display: none; }
-      .waiting-title { font-weight: 600; color: var(--muted); }
-      .waiting-detail { font-size: 11px; line-height: 1.4; color: var(--faint); text-align: center; }
-      .waiting.warning .waiting-title { color: var(--warning); }
-      .waiting.warning .waiting-detail { color: var(--muted); }
+      .waiting-title { font-weight: 600; color: var(--stage-text); }
+      .waiting-detail { font-size: 11px; line-height: 1.4; color: var(--stage-text-muted); text-align: center; }
+      .waiting.warning .waiting-title { color: var(--stage-warning); }
+      .waiting.warning .waiting-detail { color: var(--stage-text-muted); }
       .row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-      .scope-row { margin-top: 0; margin-bottom: 10px; }
-      .scope-switch {
-        display: flex;
-        flex: 1;
-        gap: 2px;
-        padding: 2px;
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        background: var(--control);
-      }
-      .scope-btn {
-        flex: 1;
-        appearance: none;
-        border: 0;
-        border-radius: 6px;
-        padding: 4px 6px;
-        background: transparent;
-        color: var(--muted);
-        font: inherit;
-        font-size: 12px;
-        cursor: pointer;
-      }
-      .scope-btn:hover { color: var(--text); }
-      .scope-btn.on { background: #0284c7; color: #fff; }
-      .aspect-switch {
-        display: flex;
-        flex: 1;
-        gap: 2px;
-        padding: 2px;
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        background: var(--control);
-      }
-      .aspect-btn {
-        flex: 1;
-        min-width: 0;
-        appearance: none;
-        border: 0;
-        border-radius: 6px;
-        padding: 4px 2px;
-        background: transparent;
-        color: var(--muted);
-        font: inherit;
-        font-size: 11px;
-        white-space: nowrap;
-        cursor: pointer;
-      }
-      .aspect-btn:hover { color: var(--text); }
-      .aspect-btn.on { background: #0284c7; color: #fff; }
-      .label { font-size: 12px; color: var(--muted); }
-      .range { flex: 1; min-width: 0; accent-color: var(--accent); }
-      .value {
-        width: 38px;
-        text-align: right;
-        font-size: 12px;
-        font-variant-numeric: tabular-nums;
-      }
-      .actions { gap: 8px; }
-      .btn {
-        flex: 1;
-        appearance: none;
-        border: 1px solid var(--border);
-        background: var(--control);
-        color: var(--text);
-        border-radius: 7px;
-        padding: 6px 8px;
-        font: inherit;
-        font-size: 12px;
-        cursor: pointer;
-      }
-      .btn:hover { background: var(--control-hover); }
-      .btn.on { background: #0284c7; border-color: #0ea5e9; color: #fff; }
-      .icon-btn {
-        appearance: none;
-        border: 0;
-        background: transparent;
-        color: var(--muted);
-        width: 22px;
-        height: 22px;
-        border-radius: 6px;
-        cursor: pointer;
-        font: 16px/1 system-ui, sans-serif;
+      .zoom {
+        position: relative;
         display: flex;
         align-items: center;
-        justify-content: center;
+        gap: 6px;
+        height: 36px;
+        margin-top: 10px;
+        padding: 0 4px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-pill);
+        background: var(--surface-control);
       }
-      .icon-btn:hover { background: var(--icon-hover); color: var(--text); }
-      .hint { margin: 8px 0 0; font-size: 11px; line-height: 1.4; color: var(--faint); }
+      .zoom-btn {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: var(--text-muted);
+        cursor: pointer;
+        transition: background-color var(--transition), color var(--transition), opacity var(--transition);
+      }
+      .zoom-btn svg { display: block; width: var(--icon-size); height: var(--icon-size); }
+      .zoom-btn:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
+      .zoom-btn:active:not(:disabled) { opacity: 0.8; }
+      .zoom-btn:disabled { opacity: 0.35; cursor: default; }
+      .zoom-btn:focus-visible,
+      .aspect-btn:focus-visible,
+      .btn:focus-visible,
+      .disable-btn:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .segments { position: relative; flex: 1; height: 8px; }
+      .segments-base, .segments-fill {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        gap: 4px;
+      }
+      .segments span { flex: 1; border-radius: 4px; background: var(--range-off); }
+      .segments-fill { clip-path: inset(0 calc(100% - var(--zoom-progress, 0%)) 0 0); }
+      .zoom.stepping .segments-fill {
+        transition: clip-path 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      .segments-fill span { background: var(--accent); }
+      @media (prefers-reduced-motion: reduce) {
+        .zoom.stepping .segments-fill { transition: none; }
+        .aspect-indicator { transition: none; }
+        .zoom-btn, .aspect-btn, .btn, .disable-btn { transition: none; }
+      }
+      .toolbar { justify-content: space-between; }
+      .aspect-group {
+        position: relative;
+        display: flex;
+        flex: 1;
+        gap: 2px;
+        height: var(--control-h);
+        padding: 2px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background: var(--surface-control);
+      }
+      .aspect-indicator {
+        position: absolute;
+        top: 2px;
+        left: 0;
+        height: 24px;
+        border-radius: var(--radius-sm);
+        background: var(--accent-strong);
+        pointer-events: none;
+        transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      .aspect-btn {
+        position: relative;
+        z-index: 1;
+        flex: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 24px;
+        padding: 0;
+        appearance: none;
+        border: 0;
+        border-radius: var(--radius-sm);
+        background: transparent;
+        color: var(--text-muted);
+        cursor: pointer;
+        transition: background-color var(--transition), color 180ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity var(--transition);
+      }
+      .aspect-btn svg { display: block; width: var(--icon-size); height: var(--icon-size); }
+      .aspect-btn:hover { background: var(--surface-hover); color: var(--text); }
+      .aspect-btn:active { opacity: 0.8; }
+      .aspect-btn.on {
+        background: transparent;
+        color: var(--on-accent);
+      }
+      .aspect-btn.on:hover { background: transparent; color: var(--on-accent); }
+      .actions { display: flex; gap: 6px; }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: var(--control-h);
+        padding: 0;
+        appearance: none;
+        border: 1px solid var(--border);
+        background: var(--surface-control);
+        color: var(--text);
+        border-radius: var(--radius-sm);
+        cursor: pointer;
+        transition: background-color var(--transition), color var(--transition), border-color var(--transition), opacity var(--transition);
+      }
+      .btn svg { display: block; width: var(--icon-size); height: var(--icon-size); }
+      .btn:hover { background: var(--surface-hover); }
+      .btn:active { opacity: 0.8; }
+      .btn.on {
+        background: var(--accent-strong);
+        border-color: var(--accent-border);
+        color: var(--on-accent);
+      }
+      .footer {
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px solid var(--border);
+      }
+      .disable-btn {
+        display: block;
+        width: 100%;
+        margin-top: 0;
+        padding: 6px 8px;
+        appearance: none;
+        border: 0;
+        border-radius: var(--radius-sm);
+        background: transparent;
+        color: var(--text-muted);
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+        transition: background-color var(--transition), color var(--transition), opacity var(--transition);
+      }
+      .disable-btn:hover { background: var(--surface-control); color: var(--text); }
+      .disable-btn:active { opacity: 0.8; }
     </style>
-    <div class="panel">
-      <div class="head">
-        <span class="title">Webcam Zoom</span>
-        <button type="button" class="icon-btn" data-act="close" title="閉じる" aria-label="閉じる">×</button>
-      </div>
+    <div class="panel" role="region" aria-label="Webcam Zoom の操作パネル">
       <div class="body">
-        <div class="row scope-row">
-          <span class="label">画角</span>
-          <div class="scope-switch" role="group" aria-label="画角の適用範囲">
-            <button type="button" class="scope-btn" data-scope="global" aria-pressed="true" title="全サイト共通の画角を編集">共通</button>
-            <button type="button" class="scope-btn" data-scope="site" aria-pressed="false" title="このサイト専用の画角を編集">このサイト</button>
-          </div>
-        </div>
         <div class="stage">
           <canvas class="preview"></canvas>
           <div class="crop" hidden>
@@ -239,25 +308,46 @@
           </div>
           <div class="waiting"><strong class="waiting-title">カメラの映像を待っています…</strong><span class="waiting-detail">通話でカメラをオンにすると反映されます</span></div>
         </div>
-        <div class="row">
-          <span class="label">比率</span>
-          <div class="aspect-switch" role="group" aria-label="出力比率">
-            ${ASPECT_OPTIONS.map(
-              (option) =>
-                `<button type="button" class="aspect-btn" data-aspect="${option.value}" aria-pressed="false" title="出力比率: ${option.label}">${option.label}</button>`,
-            ).join('')}
+        <div class="zoom">
+          <button type="button" class="zoom-btn" data-act="zoom-out" title="ズームを下げる" aria-label="ズームを下げる">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M5 12h14" />
+            </svg>
+          </button>
+          <div class="segments">
+            <div class="segments-base" aria-hidden="true">${ZOOM_SEGMENTS_HTML}</div>
+            <div class="segments-fill" aria-hidden="true">${ZOOM_SEGMENTS_HTML}</div>
+          </div>
+          <button type="button" class="zoom-btn" data-act="zoom-in" title="ズームを上げる" aria-label="ズームを上げる">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M5 12h14M12 5v14" />
+            </svg>
+          </button>
+        </div>
+        <div class="row toolbar">
+          <div class="aspect-group" role="group" aria-label="出力比率">
+            <span class="aspect-indicator" aria-hidden="true"></span>
+            ${ASPECT_BUTTONS_HTML}
+          </div>
+          <div class="actions">
+            <button type="button" class="btn" data-act="mirror" aria-pressed="false" title="左右反転" aria-label="左右反転">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v18" stroke-dasharray="2 2" />
+                <path d="M9 7 4 12l5 5V7Z" />
+                <path d="M15 7l5 5-5 5V7Z" />
+              </svg>
+            </button>
+            <button type="button" class="btn" data-act="reset" title="画角をリセット" aria-label="画角をリセット">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                <path d="M3 3v5h5" />
+              </svg>
+            </button>
           </div>
         </div>
-        <div class="row">
-          <span class="label">ズーム</span>
-          <input class="range" type="range" min="${MIN_ZOOM}" max="${MAX_ZOOM}" step="0.01" value="1" aria-label="ズーム">
-          <span class="value">1.0×</span>
+        <div class="footer">
+          <button type="button" class="disable-btn" data-act="disable">このサイトで使わない</button>
         </div>
-        <div class="row actions">
-          <button type="button" class="btn" data-act="mirror" aria-pressed="false">左右反転</button>
-          <button type="button" class="btn" data-act="reset" title="現在の画角設定をリセット">リセット</button>
-        </div>
-        <p class="hint">枠をドラッグで移動、角で拡大縮小、ホイールでズーム</p>
       </div>
     </div>
   `;
@@ -265,31 +355,25 @@
   // Callbacks fire synchronously. Callers must apply the patch and call update() inside
   // onFramingChange so the next pointer event reads the updated framing.
   function createPanel(options = {}) {
-    const variant = options.variant === 'inline' ? 'inline' : 'floating';
-    const container = options.container || null;
-    const previewWidth =
-      typeof options.previewWidth === 'number' &&
-      Number.isFinite(options.previewWidth) &&
-      options.previewWidth > 0
-        ? Math.round(options.previewWidth)
-        : PREVIEW_WIDTH;
     const getSource = typeof options.getSource === 'function' ? options.getSource : () => null;
     const onFramingChange =
       typeof options.onFramingChange === 'function' ? options.onFramingChange : () => {};
     const onFramingCommit =
       typeof options.onFramingCommit === 'function' ? options.onFramingCommit : () => {};
-    const onScopeChange =
-      typeof options.onScopeChange === 'function' ? options.onScopeChange : () => {};
     const onClose = typeof options.onClose === 'function' ? options.onClose : () => {};
+    const onDisable = typeof options.onDisable === 'function' ? options.onDisable : () => {};
 
     let framing = { ...DEFAULT_FRAMING };
-    let mode = 'global';
     let waiting = { ...DEFAULT_WAITING };
     let dom = null;
     let sourceAspect = 16 / 9;
     let rafId = null;
     let drag = null;
     let fullscreenListening = false;
+    let outsideListening = false;
+    let zoomAnimTimer = null;
+    let aspectAnimationReady = false;
+    let aspectAnimFrame = null;
 
     function liveSourceAspect() {
       const source = getSource();
@@ -322,20 +406,27 @@
       dom.waitingDetail.textContent = waiting.detail;
     }
 
+    function positionAspectIndicator() {
+      if (!dom) return;
+      const active = dom.aspectBtns.find((button) => button.dataset.aspect === framing.aspect);
+      if (!active || !active.offsetWidth) return;
+      if (!aspectAnimationReady) dom.aspectIndicator.style.transition = 'none';
+      dom.aspectIndicator.style.width = `${active.offsetWidth}px`;
+      dom.aspectIndicator.style.transform = `translateX(${active.offsetLeft}px)`;
+    }
+
     function render() {
       if (!dom) return;
-      dom.scopeBtns.forEach((button) => {
-        const active = button.dataset.scope === mode;
-        button.classList.toggle('on', active);
-        button.setAttribute('aria-pressed', String(active));
-      });
+      const zoomProgress = ((framing.zoom - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM)) * 100;
+      dom.zoomEl.style.setProperty('--zoom-progress', `${zoomProgress}%`);
+      dom.zoomOutBtn.disabled = framing.zoom <= MIN_ZOOM;
+      dom.zoomInBtn.disabled = framing.zoom >= MAX_ZOOM;
       dom.aspectBtns.forEach((button) => {
         const active = button.dataset.aspect === framing.aspect;
         button.classList.toggle('on', active);
         button.setAttribute('aria-pressed', String(active));
       });
-      dom.range.value = String(framing.zoom);
-      dom.zoomValue.textContent = `${framing.zoom.toFixed(1)}×`;
+      positionAspectIndicator();
       dom.mirrorBtn.classList.toggle('on', framing.mirror);
       dom.mirrorBtn.setAttribute('aria-pressed', String(framing.mirror));
       positionCrop();
@@ -355,7 +446,7 @@
       dom.waiting.hidden = true;
       sourceAspect = source.videoWidth / source.videoHeight;
 
-      const width = previewWidth;
+      const width = PREVIEW_WIDTH;
       const height = Math.max(2, Math.round((width * source.videoHeight) / source.videoWidth));
       if (dom.preview.width !== width || dom.preview.height !== height) {
         dom.preview.width = width;
@@ -384,17 +475,27 @@
     }
 
     function bindEvents(shadow) {
-      dom.range.addEventListener('input', () => {
-        const zoom = clamp(Number(dom.range.value), MIN_ZOOM, MAX_ZOOM);
+      const stepZoom = (direction) => {
+        const position = (framing.zoom - MIN_ZOOM) / ZOOM_SEGMENT_SPAN;
+        const epsilon = 1e-6;
+        const index =
+          direction > 0
+            ? Math.min(ZOOM_SEGMENTS, Math.floor(position + epsilon) + 1)
+            : Math.max(0, Math.ceil(position - epsilon) - 1);
+        const zoom = MIN_ZOOM + index * ZOOM_SEGMENT_SPAN;
+        if (!dom) return;
+        dom.zoomEl.classList.add('stepping');
+        void dom.zoomEl.offsetWidth;
+        clearTimeout(zoomAnimTimer);
+        zoomAnimTimer = setTimeout(() => {
+          zoomAnimTimer = null;
+          if (dom) dom.zoomEl.classList.remove('stepping');
+        }, 240);
         onFramingChange(centerPatch({ zoom }));
-      });
-      dom.range.addEventListener('change', () => onFramingCommit());
-
-      dom.scopeBtns.forEach((button) => {
-        button.addEventListener('click', () => {
-          onScopeChange(button.dataset.scope);
-        });
-      });
+        onFramingCommit();
+      };
+      dom.zoomOutBtn.addEventListener('click', () => stepZoom(-1));
+      dom.zoomInBtn.addEventListener('click', () => stepZoom(1));
 
       dom.aspectBtns.forEach((button) => {
         button.addEventListener('click', () => {
@@ -413,19 +514,7 @@
         onFramingCommit();
       });
 
-      dom.closeBtn.addEventListener('click', () => onClose());
-
-      dom.stage.addEventListener(
-        'wheel',
-        (event) => {
-          if (dom.crop.hidden) return;
-          event.preventDefault();
-          const factor = Math.exp(-event.deltaY * 0.0015);
-          const zoom = clamp(framing.zoom * factor, MIN_ZOOM, MAX_ZOOM);
-          onFramingChange(centerPatch({ zoom }));
-        },
-        { passive: false },
-      );
+      dom.disableBtn.addEventListener('click', () => onDisable());
 
       dom.crop.addEventListener('pointerdown', (event) => {
         if (event.button !== 0) return;
@@ -512,17 +601,12 @@
     }
 
     function onFullscreenChange() {
-      if (!dom || variant !== 'floating') return;
+      if (!dom) return;
       const parent = document.fullscreenElement || document.documentElement;
       if (parent && dom.host.parentNode !== parent) parent.appendChild(dom.host);
     }
 
     function attachHost() {
-      if (variant === 'inline') {
-        if (!container) return false;
-        if (dom.host.parentNode !== container) container.appendChild(dom.host);
-        return true;
-      }
       const root = document.documentElement;
       if (!root) return false;
       if (!dom.host.isConnected) {
@@ -533,22 +617,16 @@
 
     function mountDom() {
       if (dom) return true;
-      if (variant === 'inline' && !container) return false;
-      if (variant === 'floating' && !document.documentElement) return false;
+      if (!document.documentElement) return false;
 
       const host = document.createElement('div');
-      if (variant === 'floating') {
-        host.id = 'webcam-zoom-host';
-        host.style.cssText = FLOATING_HOST_STYLE;
-      } else {
-        host.style.cssText = INLINE_HOST_STYLE;
-      }
+      host.id = 'webcam-zoom-host';
+      host.style.cssText = FLOATING_HOST_STYLE;
       const shadow = host.attachShadow({ mode: 'open' });
       shadow.innerHTML = PANEL_HTML;
 
       const $ = (selector) => shadow.querySelector(selector);
       const panelEl = $('.panel');
-      if (variant === 'inline') panelEl.classList.add('inline');
       const preview = $('.preview');
       const ctx = preview.getContext('2d');
       if (!ctx) return false;
@@ -556,9 +634,7 @@
       dom = {
         host,
         panel: panelEl,
-        closeBtn: $('[data-act="close"]'),
-        scopeBtns: Array.from(shadow.querySelectorAll('.scope-btn')),
-        aspectBtns: Array.from(shadow.querySelectorAll('.aspect-btn')),
+        disableBtn: $('[data-act="disable"]'),
         stage: $('.stage'),
         preview,
         ctx,
@@ -566,8 +642,11 @@
         waiting: $('.waiting'),
         waitingTitle: $('.waiting-title'),
         waitingDetail: $('.waiting-detail'),
-        range: $('.range'),
-        zoomValue: $('.value'),
+        zoomEl: $('.zoom'),
+        zoomOutBtn: $('[data-act="zoom-out"]'),
+        zoomInBtn: $('[data-act="zoom-in"]'),
+        aspectIndicator: $('.aspect-indicator'),
+        aspectBtns: Array.from(shadow.querySelectorAll('.aspect-btn')),
         mirrorBtn: $('[data-act="mirror"]'),
         resetBtn: $('[data-act="reset"]'),
       };
@@ -575,22 +654,43 @@
       return true;
     }
 
+    function onDocumentPointerDown(event) {
+      if (!dom) return;
+      if (event.composedPath().includes(dom.host)) return;
+      onClose();
+    }
+
+    function onDocumentKeyDown(event) {
+      if (event.key === 'Escape') onClose();
+    }
+
     function show() {
       if (!mountDom()) return false;
       if (!attachHost()) return false;
-      if (variant === 'floating' && !fullscreenListening) {
+      if (!fullscreenListening) {
         document.addEventListener('fullscreenchange', onFullscreenChange);
         fullscreenListening = true;
       }
+      if (!outsideListening) {
+        document.addEventListener('pointerdown', onDocumentPointerDown, true);
+        document.addEventListener('keydown', onDocumentKeyDown, true);
+        outsideListening = true;
+      }
       render();
+      if (!aspectAnimationReady && aspectAnimFrame === null) {
+        aspectAnimFrame = requestAnimationFrame(() => {
+          aspectAnimFrame = null;
+          aspectAnimationReady = true;
+          if (dom) dom.aspectIndicator.style.transition = '';
+        });
+      }
       startPreviewLoop();
       return true;
     }
 
     function update(next) {
-      if (next && typeof next === 'object') {
-        if (next.framing !== undefined) framing = normalizeFraming(next.framing);
-        if (next.mode === 'global' || next.mode === 'site') mode = next.mode;
+      if (next && typeof next === 'object' && next.framing !== undefined) {
+        framing = normalizeFraming(next.framing);
       }
       render();
     }
@@ -607,10 +707,21 @@
 
     function destroy() {
       stopPreviewLoop();
+      clearTimeout(zoomAnimTimer);
+      zoomAnimTimer = null;
+      if (aspectAnimFrame !== null) {
+        cancelAnimationFrame(aspectAnimFrame);
+        aspectAnimFrame = null;
+      }
       drag = null;
       if (fullscreenListening) {
         document.removeEventListener('fullscreenchange', onFullscreenChange);
         fullscreenListening = false;
+      }
+      if (outsideListening) {
+        document.removeEventListener('pointerdown', onDocumentPointerDown, true);
+        document.removeEventListener('keydown', onDocumentKeyDown, true);
+        outsideListening = false;
       }
       if (dom) {
         dom.host.remove();

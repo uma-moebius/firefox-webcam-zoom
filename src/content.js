@@ -7,7 +7,6 @@
     DEFAULT_SITE,
     normalizeFraming,
     normalizeSite,
-    resolveFraming,
     storageKey,
   } = globalThis.WebcamZoom;
   const { createPanel } = globalThis.WebcamZoomPanel;
@@ -30,12 +29,11 @@
   const pendingSaves = new Set();
   let pageStatus = { active: false, rawCameraActive: false };
 
-  const effectiveFraming = () => resolveFraming(site, globalFraming);
   const postToPage = (message) => window.postMessage({ [TAG]: message }, '*');
   const sendConfig = () =>
     postToPage({
       type: 'config',
-      config: { enabled: site.enabled, ...effectiveFraming() },
+      config: { enabled: site.enabled, ...globalFraming },
     });
   const requestStatus = () => postToPage({ type: 'status-request' });
 
@@ -51,11 +49,6 @@
       pageStatus = { active: message.active, rawCameraActive: message.rawCameraActive };
       updateWaitingStatus();
     }
-  });
-
-  browser.runtime.onMessage.addListener((message) => {
-    if (!message || message.type !== 'get-status') return undefined;
-    return Promise.resolve({ active: pageStatus.active, rawCameraActive: pageStatus.rawCameraActive });
   });
 
   async function loadSettings() {
@@ -127,28 +120,9 @@
   // (via afterSettingsChange -> sync -> panel.update) lets the panel's next pointer event see
   // the updated framing.
   function updateFraming(patch) {
-    const next = normalizeFraming({ ...effectiveFraming(), ...patch });
-    if (site.framingMode === 'site') {
-      site = { ...site, framing: next };
-      scheduleSave(STORAGE_KEY);
-    } else {
-      globalFraming = next;
-      scheduleSave(GLOBAL_FRAMING_KEY);
-    }
+    globalFraming = normalizeFraming({ ...globalFraming, ...patch });
+    scheduleSave(GLOBAL_FRAMING_KEY);
     afterSettingsChange();
-  }
-
-  function setFramingMode(mode) {
-    if (mode !== 'global' && mode !== 'site') return;
-    if (site.framingMode === mode) return;
-
-    if (mode === 'site' && !site.framing) {
-      site = { ...site, framingMode: 'site', framing: { ...globalFraming } };
-    } else {
-      site = { ...site, framingMode: mode };
-    }
-    afterSettingsChange();
-    saveNow(STORAGE_KEY);
   }
 
   function updateSite(patch, { immediate = false } = {}) {
@@ -187,8 +161,8 @@
         getSource: () => document.querySelector(SOURCE_SELECTOR),
         onFramingChange: updateFraming,
         onFramingCommit: flushSave,
-        onScopeChange: setFramingMode,
         onClose: () => updateSite({ panelOpen: false }, { immediate: true }),
+        onDisable: () => updateSite({ enabled: false }, { immediate: true }),
       });
       if (!created.show()) {
         created.destroy();
@@ -199,7 +173,7 @@
     } else if (!panel.show()) {
       return;
     }
-    panel.update({ framing: effectiveFraming(), mode: site.framingMode });
+    panel.update({ framing: globalFraming });
     panel.setWaitingState(waitingState());
   }
 
