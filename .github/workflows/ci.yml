@@ -19,9 +19,9 @@ jobs:
       - run: npm ci
       - name: Install Firefox
         run: |
-          curl -fsSL -o firefox.tar.xz "https://download.mozilla.org/?product=firefox-latest-ssl&os=linux64&lang=en-US"
-          tar -xf firefox.tar.xz
-          echo "FIREFOX_BINARY=$PWD/firefox/firefox" >> "$GITHUB_ENV"
+          curl -fsSL -o "$RUNNER_TEMP/firefox.tar.xz" "https://download.mozilla.org/?product=firefox-latest-ssl&os=linux64&lang=en-US"
+          tar -xf "$RUNNER_TEMP/firefox.tar.xz" -C "$RUNNER_TEMP"
+          echo "FIREFOX_BINARY=$RUNNER_TEMP/firefox/firefox" >> "$GITHUB_ENV"
       - name: Fetch geckodriver
         run: ./node_modules/.bin/geckodriver --version
       - run: npm run lint
