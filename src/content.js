@@ -26,7 +26,7 @@
   const ownSiteWrites = new Set();
   let pageStatus = { active: false, rawCameraActive: false };
 
-  const postToPage = (message) => window.postMessage({ [TAG]: message }, '*');
+  const postToPage = (message) => window.postMessage({ [TAG]: message }, location.origin);
   const sendConfig = () =>
     postToPage({
       type: 'config',
@@ -35,6 +35,7 @@
   const requestStatus = () => postToPage({ type: 'status-request' });
 
   window.addEventListener('message', (event) => {
+    if (event.source !== window || event.origin !== location.origin) return;
     const message = event.data && event.data[TAG];
     if (!message || typeof message !== 'object') return;
     if (message.type === 'need-config' && settingsLoaded) {

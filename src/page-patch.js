@@ -34,7 +34,7 @@
   const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
   const num = (value, fallback) =>
     typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-  const post = (message) => window.postMessage({ [TAG]: message }, '*');
+  const post = (message) => window.postMessage({ [TAG]: message }, location.origin);
 
   function safeStop(track) {
     if (!track) return;
@@ -82,6 +82,7 @@
   let configWaiters = [];
 
   window.addEventListener('message', (event) => {
+    if (event.source !== window || event.origin !== location.origin) return;
     const message = event.data && event.data[TAG];
     if (!message || typeof message !== 'object') return;
     if (message.type === 'config') {

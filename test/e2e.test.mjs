@@ -37,6 +37,10 @@ const testPage = `<!doctype html>
     });
 </script>`;
 
+const noCameraPage = `<!doctype html>
+<meta charset="utf-8">
+<title>Webcam Zoom no camera test</title>`;
+
 function findFirefox() {
   const candidates = [
     process.env.FIREFOX_BINARY,
@@ -62,7 +66,7 @@ test('extension smoke test in headless Firefox', { timeout: 120_000 }, async () 
     },
     (request, response) => {
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      response.end(testPage);
+      response.end(request.url === '/no-camera' ? noCameraPage : testPage);
     },
   );
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -331,6 +335,32 @@ test('extension smoke test in headless Firefox', { timeout: 120_000 }, async () 
     assert.equal(state.aspect.filter((entry) => entry.checked === 'true').map((e) => e.aspect).join(), 'source');
     assert.equal(state.mirror.pressed, 'false');
     assert.equal(state.zoomOut.disabled, true);
+
+    // A status message with a foreign origin is ignored.
+    await driver.get(`${origin}/no-camera`);
+    await waitForPanel();
+    const waitingTitle = () =>
+      driver.executeScript(
+        `return document.getElementById('webcam-zoom-host').shadowRoot.querySelector('.waiting-title').textContent;`,
+      );
+    await driver.wait(
+      async () =>
+        (await driver.executeScript(
+          `const waiting = document.getElementById('webcam-zoom-host').shadowRoot.querySelector('.waiting');
+           return !waiting.hidden && !waiting.classList.contains('warning');`,
+        )) === true,
+      10_000,
+    );
+    assert.equal(await waitingTitle(), 'Waiting for the camera…');
+    await driver.executeScript(`
+      window.dispatchEvent(new MessageEvent('message', {
+        data: { 'webcam-zoom': { type: 'status', active: false, rawCameraActive: true } },
+        origin: 'https://invalid.example',
+      }));
+    `);
+    assert.equal(await waitingTitle(), 'Waiting for the camera…');
+    await openTestPage();
+    await waitForPanel();
 
     // Disabling hides the panel immediately; the next camera request is raw.
     await clickInPanel('[data-act="disable"]');
