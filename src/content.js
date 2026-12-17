@@ -125,11 +125,10 @@
     afterSettingsChange();
   }
 
-  function updateSite(patch, { immediate = false } = {}) {
+  function updateSite(patch) {
     site = normalizeSite({ ...site, ...patch });
     afterSettingsChange();
-    if (immediate) saveNow(STORAGE_KEY);
-    else scheduleSave(STORAGE_KEY);
+    saveNow(STORAGE_KEY);
   }
 
   function waitingState() {
@@ -161,8 +160,8 @@
         getSource: () => document.querySelector(SOURCE_SELECTOR),
         onFramingChange: updateFraming,
         onFramingCommit: flushSave,
-        onClose: () => updateSite({ panelOpen: false }, { immediate: true }),
-        onDisable: () => updateSite({ enabled: false }, { immediate: true }),
+        onClose: () => updateSite({ panelOpen: false }),
+        onDisable: () => updateSite({ enabled: false }),
       });
       if (!created.show()) {
         created.destroy();
