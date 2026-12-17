@@ -6,12 +6,15 @@
     MAX_ZOOM,
     ASPECT_OPTIONS,
     DEFAULT_FRAMING,
+    DEFAULT_SOURCE_ASPECT,
     clamp,
     normalizeFraming,
     cropGeometry,
   } = globalThis.WebcamZoom;
 
   const PREVIEW_WIDTH = 320;
+  const MOTION_MS = 180;
+  const ZOOM_STEP_CLEAR_MS = 240;
   const ZOOM_SEGMENTS = 10;
   const ZOOM_SEGMENT_SPAN = (MAX_ZOOM - MIN_ZOOM) / ZOOM_SEGMENTS;
   const ZOOM_SEGMENTS_HTML = '<span></span>'.repeat(ZOOM_SEGMENTS);
@@ -190,7 +193,7 @@
       .segments span { flex: 1; border-radius: 4px; background: var(--range-off); }
       .segments-fill { clip-path: inset(0 calc(100% - var(--zoom-progress, 0%)) 0 0); }
       .zoom.stepping .segments-fill {
-        transition: clip-path 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+        transition: clip-path ${MOTION_MS}ms cubic-bezier(0.2, 0.8, 0.2, 1);
       }
       .segments-fill span { background: var(--accent); }
       @media (prefers-reduced-motion: reduce) {
@@ -218,7 +221,7 @@
         border-radius: var(--radius-sm);
         background: var(--accent-strong);
         pointer-events: none;
-        transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+        transition: transform ${MOTION_MS}ms cubic-bezier(0.2, 0.8, 0.2, 1);
       }
       .aspect-btn {
         position: relative;
@@ -235,7 +238,7 @@
         background: transparent;
         color: var(--text-muted);
         cursor: pointer;
-        transition: background-color var(--transition), color 180ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity var(--transition);
+        transition: background-color var(--transition), color ${MOTION_MS}ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity var(--transition);
       }
       .aspect-btn svg { display: block; width: var(--icon-size); height: var(--icon-size); }
       .aspect-btn:hover { background: var(--surface-hover); color: var(--text); }
@@ -485,7 +488,7 @@
         zoomAnimTimer = setTimeout(() => {
           zoomAnimTimer = null;
           if (dom) dom.zoomEl.classList.remove('stepping');
-        }, 240);
+        }, ZOOM_STEP_CLEAR_MS);
         onFramingChange(centerPatch({ zoom }));
         onFramingCommit();
       };
